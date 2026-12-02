@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACID ENGINEER — mood board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cocoa:#21140D; --cocoa2:#2E1C12; --cocoa3:#3B2518; --walnut:#5A3520; --walnut2:#7A4A2B;
+  --rust:#B4441B; --orange:#F26A1B; --mustard:#F2B41B; --smile:#FFD21F;
+  --acid:#C8F31D; --avocado:#7A8A2A; --cream:#F4E4C1; --muted:#BFA987;
+  --magenta:#FF2E9A; --cyan:#19E3F0;
+  --soft:"SOFT" 100,"WONK" 1;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cocoa);color:var(--cream);font:17px/1.55 "Fraunces",Georgia,serif;font-variation-settings:var(--soft)}
+main{max-width:1160px;margin:0 auto;padding:0 16px 120px}
+.mono{font:700 12px/1.4 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--acid);outline-offset:3px}
+
+/* ---------- header ---------- */
+header{padding:40px 0 0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;align-items:center}
+@media (max-width:860px){header{grid-template-columns:1fr}}
+.logo{position:relative;margin:14px 0 0;font:900 clamp(56px,11vw,132px)/.86 "Fraunces",serif;font-variation-settings:var(--soft);
+  letter-spacing:-.035em;color:var(--cream);
+  text-shadow:4px 4px 0 var(--mustard),8px 8px 0 var(--orange),12px 12px 0 var(--rust),16px 16px 0 #000}
+.logo span{display:block}
+.logo .glitch{position:absolute;inset:0;pointer-events:none;opacity:0;text-shadow:none}
+.logo .glitch.m{color:var(--magenta);mix-blend-mode:screen}
+.logo .glitch.c{color:var(--cyan);mix-blend-mode:screen}
+.logo.hit .glitch{opacity:.9}
+.logo.hit .glitch.m{transform:translate(-7px,2px);clip-path:inset(12% 0 58% 0)}
+.logo.hit .glitch.c{transform:translate(8px,-3px);clip-path:inset(52% 0 14% 0)}
+.logo.hit{transform:skewX(-4deg)}
+.pitch{font-size:21px;max-width:560px;margin:34px 0 0}
+.pitch b{color:var(--smile);font-weight:700}
+
+/* ---------- smiley ---------- */
+.face{display:block;width:100%;height:auto;overflow:visible}
+.face .eye{transform-box:fill-box;transform-origin:center;transition:transform .06s}
+.face.blink .eye{transform:scaleY(.12)}
+.facewrap{position:relative}
+.facewrap.hit .face{filter:drop-shadow(6px 0 0 var(--magenta)) drop-shadow(-6px 0 0 var(--cyan));animation:slice .14s steps(2) 1}
+@keyframes slice{
+  0%{clip-path:inset(0 0 62% 0);transform:translateX(10px)}
+  50%{clip-path:inset(40% 0 20% 0);transform:translateX(-12px)}
+  100%{clip-path:inset(0);transform:none}
+}
+.glitched .face{filter:drop-shadow(5px 0 0 var(--magenta)) drop-shadow(-5px 0 0 var(--cyan))}
+
+/* ---------- sections ---------- */
+h2{font:800 clamp(30px,4.5vw,46px)/1.05 "Fraunces",serif;font-variation-settings:var(--soft);margin:96px 0 8px;color:var(--smile);letter-spacing:-.02em}
+h2 .n{font:700 14px "Space Mono",monospace;color:var(--orange);vertical-align:super;margin-right:10px;letter-spacing:.1em}
+h2 + .mono{margin:0 0 24px}
+p.lead{max-width:760px;margin:0 0 28px;color:#e8d6b3}
+
+/* ---------- the machine ---------- */
+.machine{display:grid;grid-template-columns:22px minmax(0,1fr) 22px;border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -30px #000,0 0 0 2px #000}
+.cheek{background:
+  repeating-linear-gradient(92deg,transparent 0 6px,rgba(0,0,0,.18) 6px 7px,transparent 7px 13px),
+  linear-gradient(180deg,var(--walnut2),var(--walnut) 40%,#3f2414)}
+.deck{background:linear-gradient(180deg,var(--cocoa3),var(--cocoa2));padding:22px}
+.stripe{height:14px;margin:-22px -22px 20px;background:linear-gradient(180deg,var(--mustard) 0 25%,var(--orange) 25% 50%,var(--rust) 50% 75%,var(--walnut) 75%)}
+.deckgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px}
+@media (max-width:860px){.deckgrid{grid-template-columns:1fr}}
+.screen{position:relative;background:#0d0a06;border-radius:10px;border:3px solid #000;box-shadow:inset 0 0 40px rgba(200,243,29,.12);overflow:hidden;aspect-ratio:16/9}
+.screen canvas{width:100%;height:100%;display:block}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
+.screen .tag{position:absolute;left:10px;top:8px;z-index:1}
+.screen .tag.r{left:auto;right:10px;color:var(--acid)}
+.transport{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--cream);background:none;color:var(--cream);
+  font:700 13px "Space Mono",monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+.btn.primary{background:var(--smile);border-color:var(--smile);color:var(--cocoa)}
+.btn[aria-pressed="true"]{background:var(--acid);border-color:var(--acid);color:var(--cocoa)}
+.controls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 18px}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;letter-spacing:.08em;white-space:nowrap}
+.ctl output{color:var(--acid);font:700 12px "Space Mono",monospace;white-space:nowrap;letter-spacing:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--rust),var(--orange),var(--mustard));border:2px solid #000}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--rust),var(--orange),var(--mustard));border:2px solid #000}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff6d8,var(--cream) 30%,#a98d63);border:3px solid #000;box-shadow:0 3px 0 #000}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--cream);border:3px solid #000}
+.steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin:20px 0 0}
+.step{aspect-ratio:1/1.5;border-radius:6px;background:#160d08;border:2px solid #000;position:relative}
+.step.on{background:var(--walnut)}
+.step.acc::after{content:"";position:absolute;left:50%;top:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--orange)}
+.step.sl::before{content:"";position:absolute;left:60%;right:-9px;bottom:6px;height:3px;background:var(--mustard);border-radius:2px;z-index:1}
+.step.now{background:var(--acid);box-shadow:0 0 18px var(--acid)}
+@media (max-width:560px){.steps{gap:3px}.step{border-width:1px}}
+.facecol{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.facecol .facewrap{width:min(320px,100%)}
+.caption{text-align:center;margin-top:8px}
+
+/* ---------- palette ---------- */
+.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.sw{border-radius:12px;overflow:hidden;border:2px solid #000;background:var(--cocoa2)}
+.sw i{display:block;height:96px;background:var(--c)}
+.sw div{padding:10px 12px 12px}
+.sw b{display:block;font-weight:800;font-size:18px}
+.sw .mono{font-size:11px;letter-spacing:.08em}
+
+/* ---------- type ---------- */
+.type{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.card{background:var(--cocoa2);border:2px solid #000;border-radius:14px;padding:22px;overflow:hidden}
+.spec1{font:900 64px/1 "Fraunces",serif;font-variation-settings:var(--soft);margin:10px 0}
+.spec1i{font:italic 300 40px/1.05 "Fraunces",serif;font-variation-settings:"SOFT" 100,"WONK" 1;color:var(--mustard);margin:0 0 8px}
+.spec2{font:700 30px/1.1 "Space Mono",monospace;color:var(--acid);margin:10px 0;letter-spacing:-.02em}
+.spec2s{font:400 14px/1.6 "Space Mono",monospace;color:var(--muted)}
+
+/* ---------- logos ---------- */
+.logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.lg{position:relative;height:300px;border-radius:14px;border:2px solid #000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lg + .mono{margin-top:10px}
+.lgA{background:var(--cocoa)}
+.lgA .bands{position:absolute;left:-10%;right:-10%;top:50%;height:130px;margin-top:-65px;transform:rotate(-8deg);
+  background:linear-gradient(180deg,var(--mustard) 0 25%,var(--orange) 25% 50%,var(--rust) 50% 75%,var(--walnut) 75%)}
+.lgA .wm{position:relative;font:900 58px/.82 "Fraunces",serif;font-variation-settings:var(--soft);color:var(--cream);text-align:center;letter-spacing:-.04em;text-shadow:5px 5px 0 #000}
+.lgB{background:#0d0a06}
+.lgB .wm{position:relative;font:700 40px/1 "Space Mono",monospace;color:var(--acid);letter-spacing:-.03em;text-align:center}
+.lgB .wm::before,.lgB .wm::after{content:attr(data-t);position:absolute;inset:0;mix-blend-mode:screen}
+.lgB .wm::before{color:var(--magenta);transform:translate(-5px,0);clip-path:inset(0 0 55% 0)}
+.lgB .wm::after{color:var(--cyan);transform:translate(6px,0);clip-path:inset(48% 0 8% 0)}
+.lgB .scan{position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,.45) 0 1px,transparent 1px 3px)}
+.lgB .bar{position:absolute;left:0;right:0;height:10px;background:linear-gradient(90deg,var(--magenta),transparent 30%,var(--cyan) 70%,transparent);opacity:.55}
+.lgC{background:var(--orange)}
+.lgC svg{width:250px;height:250px}
+
+/* ---------- smiley states ---------- */
+.states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media (max-width:760px){.states{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.state{background:var(--cocoa2);border:2px solid #000;border-radius:14px;padding:18px 18px 14px;text-align:center}
+.state b{display:block;font-size:20px;font-weight:800;margin-top:6px}
+.state p{margin:4px 0 0;font-size:14px;color:var(--muted)}
+
+/* ---------- textures ---------- */
+.tex{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.tx{height:150px;border-radius:12px;border:2px solid #000}
+.tx + .mono{margin-top:8px}
+.t-stripes{background:repeating-linear-gradient(-20deg,var(--mustard) 0 14px,var(--orange) 14px 28px,var(--rust) 28px 42px,var(--walnut) 42px 56px)}
+.t-halftone{background:radial-gradient(circle,var(--smile) 34%,transparent 36%) 0 0/12px 12px,radial-gradient(circle,var(--orange) 34%,transparent 36%) 6px 6px/12px 12px,var(--cocoa)}
+.t-scan{background:repeating-linear-gradient(180deg,rgba(0,0,0,.6) 0 2px,transparent 2px 4px),linear-gradient(135deg,#1a2a05,var(--acid) 50%,#1a2a05)}
+.t-wood{background:repeating-linear-gradient(88deg,rgba(0,0,0,.22) 0 2px,transparent 2px 9px,rgba(255,220,170,.08) 9px 11px,transparent 11px 19px),linear-gradient(90deg,var(--walnut),var(--walnut2) 40%,#4a2a17 70%,var(--walnut2))}
+.t-vhs{background:
+  linear-gradient(180deg,transparent 0 38%,rgba(255,46,154,.85) 38% 40%,transparent 40% 41%,rgba(25,227,240,.8) 41% 43%,transparent 43% 70%,rgba(244,228,193,.6) 70% 71%,transparent 71%),
+  repeating-linear-gradient(90deg,var(--cocoa3) 0 22px,var(--cocoa2) 22px 30px,#120a06 30px 44px)}
+.t-check{background:conic-gradient(var(--acid) 25%,var(--cocoa) 0 50%,var(--acid) 0 75%,var(--cocoa) 0) 0 0/36px 36px}
+.t-bars{background:linear-gradient(90deg,var(--cream) 0 14%,var(--smile) 14% 28%,var(--acid) 28% 42%,var(--cyan) 42% 57%,var(--magenta) 57% 71%,var(--orange) 71% 85%,var(--rust) 85%)}
+.t-sun{background:radial-gradient(circle at 50% 110%,var(--smile) 0 22%,var(--mustard) 22% 34%,var(--orange) 34% 46%,var(--rust) 46% 58%,var(--walnut) 58% 70%,var(--cocoa) 70%)}
+
+/* ---------- words / rules ---------- */
+.words{display:flex;flex-wrap:wrap;gap:10px}
+.word{padding:8px 16px;border-radius:999px;border:2px solid var(--c,var(--cream));color:var(--c,var(--cream));font:700 13px "Space Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.rules ul{margin:10px 0 0;padding-left:20px}
+.rules li{margin:6px 0}
+.rules h3{margin:0;font:800 24px "Fraunces",serif;font-variation-settings:var(--soft)}
+.do h3{color:var(--acid)} .dont h3{color:var(--orange)}
+footer{margin-top:90px;padding-top:24px;border-top:2px solid var(--cocoa3)}
+
+@media (prefers-reduced-motion:reduce){
+  .facewrap.hit .face{animation:none}
+  .logo.hit{transform:none}
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div>
+    <div class="mono">Mood board · v0.1 · Dec 2026 · study synth (plugin + web)</div>
+    <h1 class="logo" id="logo" aria-label="ACID ENGINEER">
+      <span aria-hidden="true">ACID</span><span aria-hidden="true">ENGINEER</span>
+      <span class="glitch m" aria-hidden="true"><span>ACID</span><span>ENGINEER</span></span>
+      <span class="glitch c" aria-hidden="true"><span>ACID</span><span>ENGINEER</span></span>
+    </h1>
+    <p class="pitch">A synth you build to understand. <b>1970s hi-fi warmth</b>, <b>acid squelch</b>, <b>glitch</b> when it hits hard, and a smiley whose <b>mouth is a real filter curve</b>.</p>
+  </div>
+  <div class="facecol">
+    <div class="facewrap" id="heroWrap"></div>
+    <div class="mono caption">Turn RESONANCE in the machine below and watch the grin</div>
+  </div>
+</header>
+
+<h2><span class="n">01</span>The machine</h2>
+<div class="mono">Playable sketch · Web Audio · space = play/stop</div>
+<p class="lead">This is the mood in sound: a resonant lowpass, accents and slides, a drive stage that makes the smiley melt. Wood cheeks, sunset stripes, a green phosphor scope. Every accent glitches the face and the logo.</p>
+
+<section class="machine" aria-label="Acid line sketch">
+  <div class="cheek"></div>
+  <div class="deck">
+    <div class="stripe"></div>
+    <div class="deckgrid">
+      <div>
+        <div class="screen">
+          <span class="mono tag">Scope</span><span class="mono tag r" id="readout">— Hz</span>
+          <canvas id="scope" width="640" height="360" aria-label="Oscilloscope"></canvas>
+        </div>
+        <div class="transport">
+          <button class="btn primary" id="play" aria-pressed="false">Play</button>
+          <button class="btn" id="mutate">Mutate</button>
+          <button class="btn" id="wave" aria-pressed="false">Wave: saw</button>
+        </div>
+      </div>
+      <div class="controls" id="controls"></div>
+    </div>
+    <div class="steps" id="steps" aria-hidden="true"></div>
+  </div>
+  <div class="cheek"></div>
+</section>
+
+<h2><span class="n">02</span>Palette</h2>
+<div class="mono">Warm 70s base · acid as the signal · glitch colours only for errors and hits</div>
+<div class="palette" id="palette"></div>
+
+<h2><span class="n">03</span>Type</h2>
+<div class="mono">Soft and wonky display · engineered mono for every number</div>
+<div class="type">
+  <div class="card">
+    <div class="mono">Display — Fraunces 900, SOFT 100, WONK 1</div>
+    <div class="spec1">Squelch</div>
+    <div class="spec1i">resonance &amp; feeling</div>
+    <div class="mono">Headlines, logo, preset names</div>
+  </div>
+  <div class="card">
+    <div class="mono">Readout — Space Mono 400/700</div>
+    <div class="spec2">CUTOFF 812 Hz</div>
+    <div class="spec2s">ENV 0.62 · RES 18.0 dB · DRV 0.30<br>STEP 07/16 · ACC · SLIDE · 128 BPM</div>
+    <div class="mono" style="margin-top:12px">Labels, values, the scope, code</div>
+  </div>
+</div>
+
+<h2><span class="n">04</span>Logo directions</h2>
+<div class="mono">Three routes to test · pick one, keep the others as variants</div>
+<div class="logos">
+  <div>
+    <div class="lg lgA"><div class="bands"></div><div class="wm">ACID<br>ENGINEER</div></div>
+    <div class="mono">A · Sunset stripes — 70s supergraphic, warm, friendly</div>
+  </div>
+  <div>
+    <div class="lg lgB"><div class="bar" style="top:34%"></div><div class="bar" style="top:71%"></div><div class="wm" data-t="ACID_ENGINEER">ACID_ENGINEER</div><div class="scan"></div></div>
+    <div class="mono">B · Datamosh — terminal mono, RGB split, scanlines</div>
+  </div>
+  <div>
+    <div class="lg lgC" id="badge"></div>
+    <div class="mono">C · Smile badge — round seal, filter-curve grin</div>
+  </div>
+</div>
+
+<h2><span class="n">05</span>The smiley</h2>
+<div class="mono">Our own face · not the classic one</div>
+<p class="lead">Two tall pill eyes, slightly out of line, like two meters. The mouth is the <b>lowpass response</b>, mirrored: the flat passband is the lips, the roll-off lifts the corners, and the resonance peak digs a dimple. Drive melts the bottom edge.</p>
+<div class="states" id="states"></div>
+
+<h2><span class="n">06</span>Textures</h2>
+<div class="mono">All drawable in CSS/WebGL · nothing photographic</div>
+<div class="tex">
+  <div><div class="tx t-stripes"></div><div class="mono">Sunset stripes</div></div>
+  <div><div class="tx t-wood"></div><div class="mono">Walnut cheek</div></div>
+  <div><div class="tx t-halftone"></div><div class="mono">Flyer halftone</div></div>
+  <div><div class="tx t-scan"></div><div class="mono">Phosphor scanlines</div></div>
+  <div><div class="tx t-vhs"></div><div class="mono">Tracking error</div></div>
+  <div><div class="tx t-check"></div><div class="mono">Acid checker</div></div>
+  <div><div class="tx t-bars"></div><div class="mono">Test card</div></div>
+  <div><div class="tx t-sun"></div><div class="mono">Sunrise rings</div></div>
+</div>
+
+<h2><span class="n">07</span>Words</h2>
+<div class="mono">Voice of the interface and the site</div>
+<div class="words" id="words"></div>
+
+<h2><span class="n">08</span>Rules</h2>
+<div class="mono">So it stays ours</div>
+<div class="rules">
+  <div class="card do">
+    <h3>Do</h3>
+    <ul>
+      <li>Glitch only as a reaction: accents, clipping, randomize. Calm when idle.</li>
+      <li>Every animation is driven by real audio data, like the smile.</li>
+      <li>Numbers always in Space Mono, always readable over any glitch.</li>
+      <li>Wood + stripes frame the instrument; acid green is the live signal.</li>
+      <li>Respect reduced motion: no slicing, colour only.</li>
+    </ul>
+  </div>
+  <div class="card dont">
+    <h3>Don't</h3>
+    <ul>
+      <li>No classic smiley artwork (it is a registered trademark in many countries); only our pill-eyed, filter-mouthed face.</li>
+      <li>No Roland or TB-303 names, logos or panel layout. Say "acid line".</li>
+      <li>Nothing from Arturia's or Pigments' look.</li>
+      <li>No glitch on text people need to read while playing.</li>
+      <li>No photos or stock flyers; everything drawn.</li>
+    </ul>
+  </div>
+</div>
+
+<footer class="mono">ACID ENGINEER · mood board · all artwork original · sound: Web Audio sketch, not the final engine</footer>
+</main>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------------- parameters ---------------- */
+const P = {
+  cutoff: {label:"Cutoff", min:60, max:3000, v:320, log:true, fmt:v=>Math.round(v)+" Hz"},
+  res:    {label:"Resonance", min:0, max:24, v:16, fmt:v=>v.toFixed(1)+" dB"},
+  env:    {label:"Env mod", min:0, max:1, v:0.6, fmt:v=>v.toFixed(2)},
+  decay:  {label:"Decay", min:0.05, max:1.2, v:0.28, fmt:v=>v.toFixed(2)+" s"},
+  accent: {label:"Accent", min:0, max:1, v:0.7, fmt:v=>v.toFixed(2)},
+  drive:  {label:"Drive", min:0, max:1, v:0.3, fmt:v=>v.toFixed(2)},
+  tempo:  {label:"Tempo", min:90, max:150, v:128, fmt:v=>Math.round(v)+" bpm"},
+};
+const toSlider = (p,v) => p.log ? Math.log(v/p.min)/Math.log(p.max/p.min) : (v-p.min)/(p.max-p.min);
+const fromSlider = (p,s) => p.log ? p.min*Math.pow(p.max/p.min,s) : p.min+s*(p.max-p.min);
+
+const controls = $("#controls");
+for (const [k,p] of Object.entries(P)) {
+  const id = "c-"+k;
+  const d = document.createElement("div");
+  d.className = "ctl";
+  d.innerHTML = `<label class="mono" for="${id}">${p.label}<output id="o-${k}"></output></label>
+    <input type="range" id="${id}" min="0" max="1000" value="${Math.round(toSlider(p,p.v)*1000)}">`;
+  controls.appendChild(d);
+  const out = d.querySelector("output"), inp = d.querySelector("input");
+  const sync = () => { p.v = fromSlider(p, inp.value/1000); out.textContent = p.fmt(p.v); onParam(k); };
+  inp.addEventListener("input", sync);
+  out.textContent = p.fmt(p.v);
+}
+
+/* ---------------- pattern ---------------- */
+let pattern = [
+  {n:0,a:1},{n:0},{n:12,s:1},{n:0},
+  {n:3},{r:1},{n:15,a:1},{n:10,s:1},
+  {n:12},{n:7},{r:1},{n:0,a:1},
+  {n:5,s:1},{n:3},{n:12,a:1},{n:10}
+];
+const stepsEl = $("#steps");
+const stepEls = [];
+for (let i=0;i<16;i++){ const s=document.createElement("div"); s.className="step"; stepsEl.appendChild(s); stepEls.push(s); }
+function drawPattern(){
+  pattern.forEach((st,i)=>{
+    const e = stepEls[i];
+    e.classList.toggle("on", !st.r);
+    e.classList.toggle("acc", !!st.a && !st.r);
+    e.classList.toggle("sl", !!st.s && !st.r);
+  });
+}
+drawPattern();
+function mutate(){
+  const scale=[0,0,0,3,5,7,10,12,12,15];
+  pattern = pattern.map(()=>{
+    if (Math.random()<0.18) return {r:1};
+    return {n:scale[Math.floor(Math.random()*scale.length)], a:Math.random()<0.28?1:0, s:Math.random()<0.22?1:0};
+  });
+  drawPattern();
+  glitch();
+}
+
+/* ---------------- smiley ---------------- */
+// RBJ lowpass magnitude in dB. qDb = Web Audio's lowpass Q (in dB).
+function lpDb(f, fc, qDb, fs=48000){
+  fc = Math.min(fc, fs*0.45);
+  const Q = Math.pow(10, qDb/20), w0 = 2*Math.PI*fc/fs, cw = Math.cos(w0), al = Math.sin(w0)/(2*Q);
+  const b0=(1-cw)/2, b1=1-cw, b2=b0, a0=1+al, a1=-2*cw, a2=1-al;
+  const w = 2*Math.PI*f/fs, c1=Math.cos(w), s1=Math.sin(w), c2=Math.cos(2*w), s2=Math.sin(2*w);
+  const nr=b0+b1*c1+b2*c2, ni=-(b1*s1+b2*s2), dr=a0+a1*c1+a2*c2, di=-(a1*s1+a2*s2);
+  return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));
+}
+function mouthPath(fc, qDb){
+  const pts=[];
+  for (let i=0;i<=56;i++){
+    const u = i/56*2-1, x = 100+u*48;
+    const f = 35*Math.pow(16000/35, Math.abs(u));
+    const db = Math.max(-40, Math.min(26, lpDb(f, fc, qDb)));
+    // passband = lips, roll-off lifts the corners, resonance peak = dimple; base curve keeps it a smile
+    pts.push([x, 134 + 0.45*db - 8*u*u]);
+  }
+  return "M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L");
+}
+function dripPath(m){
+  // m 0..1: how much the face melts
+  const drips=[[62,0.6],[84,1],[109,0.45],[132,0.85],[146,0.3]];
+  let d="";
+  for (const [x,k] of drips){
+    const y0 = 100+Math.sqrt(Math.max(0,84*84-(x-100)*(x-100)))-6;
+    const len = 4 + m*k*58, w = 7+k*4;
+    d += `M${x-w} ${y0} Q${x-w} ${y0+len} ${x} ${y0+len+w*.6} Q${x+w} ${y0+len} ${x+w} ${y0} Z `;
+  }
+  return d;
+}
+function smileySVG({fc=320,q=16,melt=0.3,id=""}={}){
+  return `<svg class="face" viewBox="0 0 200 230" role="img" aria-label="Acid Engineer smiley"${id?` id="${id}"`:""}>
+    <path class="drips" d="${dripPath(melt)}" fill="var(--smile)" stroke="var(--cocoa)" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="100" cy="100" r="84" fill="var(--smile)" stroke="var(--cocoa)" stroke-width="6"/>
+    <path d="${dripPath(melt)}" fill="var(--smile)" stroke="none"/>
+    <rect class="eye" x="64" y="56" width="17" height="36" rx="8.5" fill="var(--cocoa)"/>
+    <rect class="eye" x="118" y="51" width="17" height="40" rx="8.5" fill="var(--cocoa)"/>
+    <path class="mouth" d="${mouthPath(fc,q)}" fill="none" stroke="var(--cocoa)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+const heroWrap = $("#heroWrap");
+heroWrap.innerHTML = smileySVG({id:"hero"});
+const hero = $("#hero"), heroMouth = hero.querySelector(".mouth"), heroDrips = hero.querySelectorAll("path")[0], heroDrips2 = hero.querySelectorAll("path")[1];
+
+$("#states").innerHTML = [
+  ["Idle","Cutoff low, no resonance: a calm, flat smile.",{fc:900,q:1,melt:0}],
+  ["Grin","Resonance up: the peak digs dimples.",{fc:420,q:22,melt:0.15}],
+  ["Glitch","Accent hit: RGB split and a sliced frame.",{fc:600,q:14,melt:0.2},"glitched"],
+  ["Melt","Drive up: the bottom edge drips.",{fc:300,q:12,melt:1}],
+].map(([t,d,o,cls])=>`<div class="state ${cls||""}"><div class="facewrap" style="width:min(170px,100%);margin:0 auto">${smileySVG(o)}</div><b>${t}</b><p>${d}</p></div>`).join("");
+
+$("#badge").innerHTML = `<svg viewBox="0 0 250 250" aria-label="Smile badge logo">
+  <defs><path id="ring" d="M125 125 m-96 0 a96 96 0 1 1 192 0 a96 96 0 1 1 -192 0"/></defs>
+  <circle cx="125" cy="125" r="120" fill="var(--cocoa)"/>
+  <circle cx="125" cy="125" r="112" fill="none" stroke="var(--mustard)" stroke-width="3"/>
+  <text font-family="Space Mono" font-weight="700" font-size="15" letter-spacing="3.4" fill="var(--cream)">
+    <textPath href="#ring">ACID ENGINEER · ACID ENGINEER · ACID ENGINEER ·</textPath></text>
+  <g transform="translate(57 55) scale(.68)">${smileySVG({fc:450,q:20,melt:0.35}).replace(/<\/?svg[^>]*>/g,"")}</g>
+</svg>`;
+
+const palette = [
+  ["Cocoa","#21140D","background"],["Walnut","#5A3520","wood cheeks"],["Rust","#B4441B","stripe 3"],
+  ["Burnt orange","#F26A1B","stripe 2 · accent"],["Mustard","#F2B41B","stripe 1"],["Smile","#FFD21F","the face · headlines"],
+  ["Acid","#C8F31D","live signal · scope"],["Avocado","#7A8A2A","secondary signal"],["Cream","#F4E4C1","text · knobs"],
+  ["Glitch magenta","#FF2E9A","hits only"],["Glitch cyan","#19E3F0","hits only"],
+];
+$("#palette").innerHTML = palette.map(([n,h,r])=>`<div class="sw" style="--c:${h}"><i></i><div><b>${n}</b><span class="mono">${h} · ${r}</span></div></div>`).join("");
+
+const words = [["Squelch","--acid"],["Accent","--orange"],["Slide","--mustard"],["Resonance","--smile"],["1974","--cream"],["Wood panel","--orange"],
+  ["Datamosh","--magenta"],["Phosphor","--acid"],["Supergraphic","--mustard"],["Tape","--cream"],["Smile","--smile"],["Tracking error","--cyan"],["Engineer","--cream"],["Mutate","--acid"]];
+$("#words").innerHTML = words.map(([w,c])=>`<span class="word" style="--c:var(${c})">${w}</span>`).join("");
+
+/* ---------------- glitch ---------------- */
+const logo = $("#logo");
+let glitchT = 0;
+function glitch(){
+  if (reduce) return;
+  logo.classList.add("hit"); heroWrap.classList.add("hit");
+  clearTimeout(glitchT);
+  glitchT = setTimeout(()=>{ logo.classList.remove("hit"); heroWrap.classList.remove("hit"); }, 140);
+}
+function blink(){
+  hero.classList.add("blink");
+  setTimeout(()=>hero.classList.remove("blink"), 90);
+}
+
+/* ---------------- audio ---------------- */
+let ctx=null, osc, filt, shaper, vca, master, analyser;
+let playing=false, timer=0, nextTime=0, stepIdx=0, prevSlide=false, prevFreq=55;
+const queue=[];
+let envState={t0:-1, peak:P.cutoff.v, base:P.cutoff.v, tau:P.decay.v/3};
+let wave="sawtooth";
+
+function driveCurve(d){
+  const n=1024, c=new Float32Array(n), k=1+d*24, norm=Math.tanh(k);
+  for (let i=0;i<n;i++){ const x=i/(n-1)*2-1; c[i]=Math.tanh(k*x)/norm; }
+  return c;
+}
+function initAudio(){
+  ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+  osc = ctx.createOscillator(); osc.type=wave; osc.frequency.value=55;
+  filt = ctx.createBiquadFilter(); filt.type="lowpass"; filt.frequency.value=P.cutoff.v; filt.Q.value=P.res.v;
+  shaper = ctx.createWaveShaper(); shaper.curve=driveCurve(P.drive.v); shaper.oversample="4x";
+  vca = ctx.createGain(); vca.gain.value=0;
+  master = ctx.createGain(); master.gain.value=0.38;
+  analyser = ctx.createAnalyser(); analyser.fftSize=2048;
+  osc.connect(filt).connect(shaper).connect(vca).connect(master).connect(analyser).connect(ctx.destination);
+  osc.start();
+}
+function onParam(k){
+  if (k==="drive") { setMelt(); if (shaper) shaper.curve=driveCurve(P.drive.v); }
+  if (k==="res" && filt) filt.Q.setTargetAtTime(P.res.v, ctx.currentTime, 0.01);
+}
+function scheduleStep(i, t){
+  const st = pattern[i], dur = 60/P.tempo.v/4;
+  const g = vca.gain, f = filt.frequency;
+  if (st.r){
+    g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.008);
+    prevSlide=false;
+    queue.push({i,t,acc:false});
+    return;
+  }
+  const freq = 55*Math.pow(2, st.n/12);
+  const acc = st.a ? P.accent.v : 0;
+  if (prevSlide){
+    osc.frequency.setValueAtTime(prevFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq, t+dur*0.55);
+  } else {
+    osc.frequency.setValueAtTime(freq, t);
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.55+0.45*acc, t, 0.002);
+    // filter envelope: jump to peak, decay to base (setTargetAtTime is exponential toward the target)
+    const base = P.cutoff.v, peak = Math.min(16000, base*Math.pow(2, P.env.v*5 + acc*1.6));
+    const tau = Math.max(0.02, P.decay.v*(acc?0.6:1))/3;
+    f.cancelScheduledValues(t); f.setValueAtTime(peak, t); f.setTargetAtTime(base, t, tau);
+    queue.push({i,t,acc:acc>0,env:{t0:t,peak,base,tau}});
+  }
+  if (prevSlide) queue.push({i,t,acc:acc>0});
+  if (!st.s){ g.setTargetAtTime(0, t+dur*0.62, 0.012); }
+  prevSlide = !!st.s; prevFreq = freq;
+}
+function scheduler(){
+  while (nextTime < ctx.currentTime + 0.12){
+    scheduleStep(stepIdx, nextTime);
+    nextTime += 60/P.tempo.v/4;
+    stepIdx = (stepIdx+1)%16;
+  }
+}
+async function togglePlay(){
+  if (!ctx) initAudio();
+  if (ctx.state!=="running") await ctx.resume();
+  playing = !playing;
+  const b=$("#play"); b.textContent = playing?"Stop":"Play"; b.setAttribute("aria-pressed", String(playing));
+  if (playing){
+    stepIdx=0; prevSlide=false; nextTime=ctx.currentTime+0.06;
+    scheduler(); timer=setInterval(scheduler, 25);
+  } else {
+    clearInterval(timer);
+    vca.gain.cancelScheduledValues(ctx.currentTime); vca.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+    queue.length=0; stepEls.forEach(e=>e.classList.remove("now"));
+  }
+}
+$("#play").addEventListener("click", togglePlay);
+$("#mutate").addEventListener("click", mutate);
+$("#wave").addEventListener("click", e=>{
+  wave = wave==="sawtooth" ? "square" : "sawtooth";
+  e.currentTarget.textContent = "Wave: "+(wave==="sawtooth"?"saw":"square");
+  e.currentTarget.setAttribute("aria-pressed", String(wave==="square"));
+  if (osc) osc.type=wave;
+});
+document.addEventListener("keydown", e=>{
+  if (e.code==="Space" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLButtonElement)){ e.preventDefault(); togglePlay(); }
+});
+
+/* ---------------- frame loop: smile + scope ---------------- */
+function setMelt(){ const d=dripPath(P.drive.v); heroDrips.setAttribute("d",d); heroDrips2.setAttribute("d",d); }
+setMelt();
+const cv=$("#scope"), g2=cv.getContext("2d"), buf=new Float32Array(2048), readout=$("#readout");
+function currentCutoff(now){
+  if (!playing || envState.t0<0) return P.cutoff.v;
+  const {t0,peak,base,tau}=envState;
+  return base+(peak-base)*Math.exp(-Math.max(0,now-t0)/tau);
+}
+function frame(){
+  const now = ctx ? ctx.currentTime : 0;
+  while (queue.length && queue[0].t <= now){
+    const q = queue.shift();
+    stepEls.forEach((e,j)=>e.classList.toggle("now", j===q.i));
+    if (q.env) envState = q.env;
+    if (q.acc){ glitch(); blink(); }
+  }
+  if (!playing) envState.base = P.cutoff.v;
+  const fc = currentCutoff(now);
+  heroMouth.setAttribute("d", mouthPath(fc, P.res.v));
+  readout.textContent = Math.round(fc)+" Hz";
+
+  const W=cv.width,H=cv.height;
+  g2.fillStyle="#0d0a06"; g2.fillRect(0,0,W,H);
+  g2.strokeStyle="rgba(200,243,29,.12)"; g2.lineWidth=1;
+  for (let x=0;x<=W;x+=W/8){ g2.beginPath(); g2.moveTo(x,0); g2.lineTo(x,H); g2.stroke(); }
+  for (let y=0;y<=H;y+=H/4){ g2.beginPath(); g2.moveTo(0,y); g2.lineTo(W,y); g2.stroke(); }
+  g2.strokeStyle="#C8F31D"; g2.lineWidth=3; g2.shadowColor="#C8F31D"; g2.shadowBlur=12;
+  g2.beginPath();
+  if (analyser && playing){
+    analyser.getFloatTimeDomainData(buf);
+    let s=0; for (let i=1;i<1024;i++){ if (buf[i-1]<0 && buf[i]>=0){ s=i; break; } }  // trigger on rising zero
+    for (let i=0;i<1000;i++){ const x=i/999*W, y=H/2 - buf[s+i]*H*1.05; i?g2.lineTo(x,y):g2.moveTo(x,y); }
+  } else { g2.moveTo(0,H/2); g2.lineTo(W,H/2); }
+  g2.stroke(); g2.shadowBlur=0;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
