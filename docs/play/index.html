@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play — ACID ENGINEER</title>
+<meta name="description" content="Play ACID ENGINEER in the browser: an acid study synth whose filter has a face.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../" aria-label="ACID ENGINEER home" id="brand"></a>
+  <nav class="nav" aria-label="Site">
+    <a href="../">Home</a>
+    <a href="./" aria-current="page">Play</a>
+    <a href="../proposal-fest/">Identity</a>
+    <a href="https://github.com/saulofilho/acid-engineer">GitHub</a>
+  </nav>
+</header>
+<div class="strip" id="strip" aria-hidden="true"></div>
+
+<main class="playwrap">
+  <h1 class="sr">ACID ENGINEER — play</h1>
+  <div class="rack" id="rack"></div>
+
+  <section class="panel" aria-labelledby="seqTitle">
+    <div class="mh" id="seqHead"><h2 id="seqTitle">Sequencer</h2><span class="tag live">Live</span></div>
+    <div class="pb">
+      <div class="transport" id="transport">
+        <button class="btn" id="play" aria-pressed="false">Play</button>
+        <button class="btn alt" id="mutate">Mutate</button>
+        <button class="btn wh" id="clear">Clear</button>
+        <div class="presets">
+          <label class="sr" for="presetSel">Preset</label>
+          <select id="presetSel"></select>
+          <label class="sr" for="presetName">Preset name</label>
+          <input type="text" id="presetName" maxlength="40" value="Untitled">
+          <button class="btn wh" id="save">Save</button>
+          <button class="btn wh" id="load">Load</button>
+          <input type="file" id="file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <p class="mono status" id="status" aria-live="polite"></p>
+      <div class="steps" id="steps"></div>
+      <p class="mono kbdhint">Note: click = up, shift-click or right-click = down, wheel or arrows also work · gate, accent, slide toggle</p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="keysTitle">
+    <div class="mh" id="keysHead"><h2 id="keysTitle">Keys</h2><span class="tag live">Live</span></div>
+    <div class="pb">
+      <div class="kbd" id="kbd" aria-label="On-screen keyboard"></div>
+      <p class="mono kbdhint">Computer keys: A W S E D F T G Y H U J K · Z / X = octave down / up · Space = play / stop · cutoff now: <span id="readout"></span></p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap mono">
+  ACID ENGINEER · phase 0 · the sound here comes from a small stand-in engine in Web Audio; the C++ core replaces it in phase 1. Modules marked with a phase number arrive in that phase.
+</footer>
+<script type="module" src="../js/play.js"></script>
+</body>
+</html>

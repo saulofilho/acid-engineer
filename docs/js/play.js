@@ -1,0 +1,298 @@
+// /play/ — the single ACID ENGINEER UI, talking to the engine interface.
+// Phase 0: the engine is the Web Audio stand-in in engine.js.
+import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAnims, flip, grain, skinFor, faceHit, reduceMotion} from "./art.js";
+import {StandInEngine} from "./engine.js";
+
+grain();
+const $ = s => document.querySelector(s);
+const STORE = "acid-engineer/state";
+const table = (await (await fetch("../js/params.json")).json()).params;
+const P = new Map(table.map(p=>[p.id,p]));
+const engine = new StandInEngine(table);
+const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
+
+/* ---------- chrome: brand + patchwork strip ---------- */
+$("#brand").innerHTML = `<svg viewBox="-8 -8 676 336" aria-hidden="true">${LOCKUP}</svg>`;
+const stripTiles = mount($("#strip"), poster({W:1600,H:120,min:60,U:20,seed:128,label:"Patchwork strip"}));
+
+/* ---------- value helpers ---------- */
+const clamp01 = n => Math.min(1, Math.max(0, n));
+const toNorm = (p,v) => p.curve==="log" ? Math.log(v/p.min)/Math.log(p.max/p.min) : (v-p.min)/(p.max-p.min);
+function fromNorm(p,n){ n=clamp01(n); let v = p.curve==="log" ? p.min*Math.pow(p.max/p.min,n) : p.min+n*(p.max-p.min); if (p.step) v=Math.round(v/p.step)*p.step; return v; }
+function fmt(p,v){
+  switch (p.unit){
+    case "Hz": return v>=1000 ? (v/1000).toFixed(2)+" kHz" : (v<10 ? v.toFixed(2) : Math.round(v))+" Hz";
+    case "dB": return v.toFixed(1)+" dB";
+    case "s": return v.toFixed(2)+" s";
+    case "st": return (v>0?"+":"")+Math.round(v)+" st";
+    case "bpm": return Math.round(v)+" bpm";
+    default: return v.toFixed(2);
+  }
+}
+
+/* ---------- controls ---------- */
+const views = new Map(); // id -> {update(v)}
+const KCOL = [C.yellow, C.pink, C.sky, C.orange, C.green];
+function arcD(n){
+  if (n < .004) return "";
+  const a0=-135, a1=-135+270*n, r=42, pt=a=>[50+r*Math.cos((a-90)*Math.PI/180), 52+r*Math.sin((a-90)*Math.PI/180)];
+  const [x0,y0]=pt(a0), [x1,y1]=pt(a1);
+  return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${f1(x1)} ${f1(y1)}`;
+}
+function knob(p, i){
+  const live = p.phase===0, el = document.createElement("div");
+  el.className = "knob"+(live?"":" off");
+  el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="${arcD(1)}" fill="none" stroke="${C.ink}" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
+    <path class="val" fill="none" stroke="${C.violet}" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="53" cy="56" r="28" fill="${C.ink}"/><circle cx="50" cy="52" r="28" fill="${KCOL[i%KCOL.length]}" stroke="${C.ink}" stroke-width="5"/>
+    <circle cx="50" cy="52" r="14" fill="${C.paper}" stroke="${C.ink}" stroke-width="4"/>
+    <g class="ptr"><path d="M50 52V31" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/></g></svg>
+    <span class="kl">${p.label}</span><output></output>`;
+  el.setAttribute("role","slider"); el.setAttribute("aria-label", p.label);
+  el.setAttribute("aria-valuemin", p.min); el.setAttribute("aria-valuemax", p.max);
+  if (live) el.tabIndex = 0; else { el.setAttribute("aria-disabled","true"); el.title = `Arrives in phase ${p.phase}`; }
+  const val=el.querySelector(".val"), ptr=el.querySelector(".ptr"), out=el.querySelector("output");
+  views.set(p.id, {update(v){
+    const n = clamp01(toNorm(p,v));
+    val.setAttribute("d", arcD(n)); ptr.setAttribute("transform", `rotate(${f1(-135+270*n)} 50 52)`);
+    out.textContent = fmt(p,v); el.setAttribute("aria-valuenow", v); el.setAttribute("aria-valuetext", fmt(p,v));
+  }});
+  if (!live) return el;
+  const nudge = d => set(p.id, fromNorm(p, toNorm(p, state.v[p.id]) + d));
+  let drag = null;
+  el.addEventListener("pointerdown", e => { e.preventDefault(); el.focus(); el.setPointerCapture(e.pointerId); drag = {y:e.clientY, n:toNorm(p,state.v[p.id])}; });
+  el.addEventListener("pointermove", e => { if (!drag) return; set(p.id, fromNorm(p, drag.n + (drag.y-e.clientY)/(e.shiftKey?700:180))); });
+  const end = () => { drag = null; };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  el.addEventListener("dblclick", () => set(p.id, p.default));
+  el.addEventListener("wheel", e => { e.preventDefault(); nudge((e.deltaY<0?1:-1)*(e.shiftKey?.005:.02)); }, {passive:false});
+  el.addEventListener("keydown", e => {
+    const small = p.step ? p.step/(p.max-p.min) : (e.shiftKey ? .002 : .01);
+    const map = {ArrowUp:small, ArrowRight:small, ArrowDown:-small, ArrowLeft:-small, PageUp:.1, PageDown:-.1};
+    if (e.key in map){ e.preventDefault(); nudge(map[e.key]); }
+    else if (e.key==="Home"){ e.preventDefault(); set(p.id, p.min); }
+    else if (e.key==="End"){ e.preventDefault(); set(p.id, p.max); }
+  });
+  return el;
+}
+function choice(p){
+  const el = document.createElement("div");
+  el.className = "seg"; el.setAttribute("role","group"); el.setAttribute("aria-label", p.label);
+  el.innerHTML = `<span class="kl">${p.label}</span><div>${p.choices.map(c=>`<button type="button" data-v="${c}">${c}</button>`).join("")}</div>`;
+  const btns = [...el.querySelectorAll("button")];
+  btns.forEach(b => b.addEventListener("click", () => set(p.id, b.dataset.v)));
+  views.set(p.id, {update(v){ btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v===v))); }});
+  return el;
+}
+
+/* ---------- the rack ---------- */
+const MODULES = [
+  {id:"osc",    title:"Osc A",  kind:"saw",     pair:["red","yellow"]},
+  {id:"filter", title:"Filter", kind:"rings",   pair:["violet","pink"], face:true},
+  {id:"amp",    title:"Amp",    kind:"tri",     pair:["green","yellow"], scope:true},
+  {id:"oscb",   title:"Osc B",  kind:"sine",    pair:["blue","sky"]},
+  {id:"mod",    title:"Mod",    kind:"sq",      pair:["orange","violet"]},
+  {id:"fx",     title:"FX",     kind:"stripes", pair:["pink","yellow"]},
+];
+function moduleHead(el, kind, pair, seed){
+  const t = makeTile({x:0,y:0,w:420,h:44}, kind, pair, "sky", seed);
+  el.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 420 44" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${t.svg}</svg>`);
+  bind(el, [t]);
+}
+let ki = 0;
+MODULES.forEach((m, mi) => {
+  const ps = table.filter(p=>p.module===m.id), phase = Math.max(...ps.map(p=>p.phase));
+  const sec = document.createElement("section");
+  sec.className = "mod"+(phase?" later":""); sec.setAttribute("aria-label", m.title);
+  sec.innerHTML = `<div class="mh"><h2>${m.title}</h2><span class="tag${phase?"":" live"}">${phase?`Phase ${phase}`:"Live"}</span></div><div class="mb"></div>`;
+  moduleHead(sec.querySelector(".mh"), m.kind, m.pair, 40+mi);
+  const body = sec.querySelector(".mb");
+  if (m.face) body.insertAdjacentHTML("beforeend", `<div class="screen" aria-hidden="true"><svg viewBox="0 0 240 240">${faceInner({live:true})}</svg></div>`);
+  ps.forEach(p => body.appendChild(p.type==="choice" ? choice(p) : knob(p, ki++)));
+  if (m.scope) body.insertAdjacentHTML("beforeend", `<canvas class="scope" id="scope" width="600" height="140" aria-hidden="true"></canvas>`);
+  $("#rack").appendChild(sec);
+});
+moduleHead($("#seqHead"), "check", ["ink","paper"], 60);
+moduleHead($("#keysHead"), "sine", ["yellow","red"], 61);
+const transport = $("#transport");
+table.filter(p=>p.module==="seq").forEach(p => transport.insertBefore(knob(p, ki++), $(".presets")));
+
+/* ---------- state ---------- */
+let saveT = 0;
+function persist(){ clearTimeout(saveT); saveT = setTimeout(()=>{ try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch {} }, 300); }
+function set(id, v){
+  state.v[id] = v; engine.setParam(id, v); views.get(id)?.update(v);
+  if (id==="amp.drive") liveSkins.forEach(s=>s.setAttribute("fill", skinFor(v)));
+  persist();
+}
+function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0})); }
+function snapshot(){ return {format:"acid-engineer-preset", version:1, name:state.name, params:{...state.v}, pattern:state.pattern.map(s=>({...s}))}; }
+function sanitizePattern(arr){
+  const out = emptyPattern();
+  if (Array.isArray(arr)) arr.slice(0,16).forEach((s,i) => {
+    if (!s || typeof s!=="object") return;
+    const n = Math.round(Number(s.n)); out[i] = {n: Number.isFinite(n) ? Math.min(24, Math.max(0,n)) : 0, g:s.g?1:0, a:s.a?1:0, s:s.s?1:0};
+  });
+  return out;
+}
+function applyPreset(o){
+  if (!o || typeof o!=="object" || !o.params || typeof o.params!=="object") throw new Error("not an ACID ENGINEER preset");
+  for (const p of table){
+    let v = o.params[p.id];
+    if (p.type==="choice"){ if (!p.choices.includes(v)) v = p.default; }
+    else { v = Number(v); if (!Number.isFinite(v)) v = p.default; v = Math.min(p.max, Math.max(p.min, v)); }
+    set(p.id, v);
+  }
+  state.pattern = sanitizePattern(o.pattern); engine.setPattern(state.pattern); drawSteps();
+  state.name = String(o.name || "Untitled").slice(0,40); $("#presetName").value = state.name;
+  persist();
+}
+const status = msg => { $("#status").textContent = msg; };
+
+/* ---------- sequencer grid ---------- */
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const noteName = n => { const m = 33+n; return NAMES[m%12]+(Math.floor(m/12)-1); };
+const stepEls = [];
+(() => {
+  const host = $("#steps");
+  for (let h=0; h<2; h++){
+    const half = document.createElement("div"); half.className = "half";
+    const cols = [...Array(8)].map((_,k)=>h*8+k);
+    cols.forEach(i => { const d=document.createElement("div"); d.className="led"; half.appendChild(d); stepEls[i]={led:d}; });
+    cols.forEach(i => { const b=document.createElement("button"); b.className="note"; b.type="button"; half.appendChild(b); stepEls[i].note=b; });
+    [["g","On"],["a","Acc"],["s","Sld"]].forEach(([k,lbl]) => cols.forEach(i => {
+      const b=document.createElement("button"); b.className="tg "+k; b.type="button"; b.textContent=lbl;
+      b.setAttribute("aria-label", `Step ${i+1} ${({g:"gate",a:"accent",s:"slide"})[k]}`);
+      b.addEventListener("click", () => { state.pattern[i][k] ^= 1; if (k!=="g" && state.pattern[i][k]) state.pattern[i].g = 1; commitPattern(); });
+      half.appendChild(b); stepEls[i][k]=b;
+    }));
+    host.appendChild(half);
+  }
+  stepEls.forEach((s,i) => {
+    const bump = d => { const st=state.pattern[i]; st.n=Math.min(24,Math.max(0,st.n+d)); st.g=1; commitPattern(); };
+    s.note.addEventListener("click", e => bump(e.shiftKey?-1:1));
+    s.note.addEventListener("contextmenu", e => { e.preventDefault(); bump(-1); });
+    s.note.addEventListener("wheel", e => { e.preventDefault(); bump(e.deltaY<0?1:-1); }, {passive:false});
+    s.note.addEventListener("keydown", e => { if (e.key==="ArrowUp"){ e.preventDefault(); bump(1); } else if (e.key==="ArrowDown"){ e.preventDefault(); bump(-1); } });
+  });
+})();
+function drawSteps(){
+  state.pattern.forEach((st,i) => {
+    const s = stepEls[i];
+    s.note.textContent = st.g ? noteName(st.n) : "·";
+    s.note.setAttribute("aria-label", `Step ${i+1} note ${noteName(st.n)}${st.g?"":", off"}`);
+    for (const k of ["g","a","s"]) s[k].setAttribute("aria-pressed", String(!!st[k]));
+  });
+}
+function commitPattern(){ engine.setPattern(state.pattern); drawSteps(); persist(); }
+function mutate(){
+  const sc=[0,0,0,3,5,7,10,12,12,15];
+  state.pattern = state.pattern.map(()=>Math.random()<.18 ? {n:0,g:0,a:0,s:0}
+    : {n:sc[Math.floor(Math.random()*sc.length)], g:1, a:Math.random()<.28?1:0, s:Math.random()<.22?1:0});
+  commitPattern(); flip(stripTiles, 6);
+}
+
+/* ---------- transport and presets ---------- */
+async function togglePlay(){
+  if (engine.playing) engine.stop(); else await engine.play();
+  const b=$("#play"); b.textContent = engine.playing ? "Stop" : "Play"; b.setAttribute("aria-pressed", String(engine.playing));
+  if (!engine.playing) stepEls.forEach(s=>s.led.classList.remove("now"));
+}
+$("#play").addEventListener("click", togglePlay);
+$("#mutate").addEventListener("click", mutate);
+$("#clear").addEventListener("click", () => { state.pattern = emptyPattern(); commitPattern(); });
+$("#presetName").addEventListener("input", e => { state.name = e.target.value.slice(0,40); persist(); });
+
+const presetList = await (await fetch("../presets/index.json")).json();
+$("#presetSel").innerHTML = `<option value="">Presets…</option>` + presetList.map(p=>`<option value="${p.file}">${p.name}</option>`).join("");
+async function loadPresetFile(file){
+  const o = await (await fetch("../presets/"+file)).json();
+  applyPreset(o); status(`Loaded preset “${state.name}”.`);
+}
+$("#presetSel").addEventListener("change", async e => { if (e.target.value){ await loadPresetFile(e.target.value); e.target.value=""; } });
+$("#save").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(snapshot(), null, 1)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = (state.name.trim().replace(/[^\w-]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase() || "preset")+".json";
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  status(`Saved “${state.name}” as ${a.download}.`);
+});
+async function readFile(f){
+  try { applyPreset(JSON.parse(await f.text())); status(`Loaded “${state.name}” from ${f.name}.`); }
+  catch (err){ status(`Could not load ${f.name}: ${err.message}.`); }
+}
+$("#load").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value=""; });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); const f=e.dataTransfer?.files?.[0]; if (f) readFile(f); });
+
+/* ---------- keyboard ---------- */
+const LOW = 36, HIGH = 60, keyEls = new Map();
+(() => {
+  const kbd = $("#kbd"), whites = [];
+  for (let m=LOW; m<=HIGH; m++) if (!NAMES[m%12].includes("#")) whites.push(m);
+  const w = 100/whites.length;
+  whites.forEach(m => { const d=document.createElement("div"); d.className="w"; d.dataset.m=m; if (m%12===0) d.innerHTML=`<span>${noteName(m-33)}</span>`; kbd.appendChild(d); keyEls.set(m,d); });
+  whites.forEach((m,i) => { if (m+1<=HIGH && NAMES[(m+1)%12].includes("#")){ const d=document.createElement("div"); d.className="b"; d.dataset.m=m+1; d.style.left=`calc(${(i+1)*w}% - ${w*.32}%)`; d.style.width=`${w*.64}%`; kbd.appendChild(d); keyEls.set(m+1,d); } });
+  const down = new Map(); // pointerId -> midi
+  const press = (id, m) => { const old=down.get(id); if (old===m) return; if (old!==undefined) release(id); down.set(id,m); keyOn(m); };
+  const release = id => { const m=down.get(id); if (m===undefined) return; down.delete(id); keyOff(m); };
+  const at = e => { const el=document.elementFromPoint(e.clientX,e.clientY); return el && el.dataset && el.dataset.m ? +el.dataset.m : undefined; };
+  kbd.addEventListener("pointerdown", e => { e.preventDefault(); kbd.setPointerCapture(e.pointerId); const m=at(e); if (m!==undefined) press(e.pointerId,m); });
+  kbd.addEventListener("pointermove", e => { if (!down.has(e.pointerId)) return; const m=at(e); if (m!==undefined) press(e.pointerId,m); });
+  ["pointerup","pointercancel"].forEach(t => kbd.addEventListener(t, e => release(e.pointerId)));
+})();
+function keyOn(m){ keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
+function keyOff(m){ keyEls.get(m)?.classList.remove("down"); engine.noteOff(m); }
+const KEYMAP = "awsedftgyhujk";
+let octave = 36;
+const typed = new Map();
+const typing = t => t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
+addEventListener("keydown", e => {
+  if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code==="Space" && !(e.target instanceof HTMLButtonElement)){ e.preventDefault(); togglePlay(); return; }
+  const k = e.key.toLowerCase();
+  if (k==="z"){ octave=Math.max(24,octave-12); status(`Keyboard octave C${octave/12-1}.`); return; }
+  if (k==="x"){ octave=Math.min(72,octave+12); status(`Keyboard octave C${octave/12-1}.`); return; }
+  const i = KEYMAP.indexOf(k);
+  if (i<0 || e.repeat || typed.has(k)) return;
+  const m = octave+i; typed.set(k,m); keyOn(m);
+});
+addEventListener("keyup", e => { const k=e.key.toLowerCase(); const m=typed.get(k); if (m!==undefined){ typed.delete(k); keyOff(m); } });
+addEventListener("blur", () => { for (const m of typed.values()) keyOff(m); typed.clear(); });
+
+/* ---------- start: last session, else the Squelch preset ---------- */
+const liveFaces = [...document.querySelectorAll(".face.live")];
+const liveMouths = liveFaces.map(f=>f.querySelector(".mouth")), liveSkins = liveFaces.map(f=>f.querySelector(".skin"));
+let restored = false;
+try { const s = localStorage.getItem(STORE); if (s){ applyPreset(JSON.parse(s)); restored = true; } } catch {}
+if (!restored) await loadPresetFile("squelch.json");
+status(restored ? "Restored your last session. Press Play or use the keys." : "Press Play or use the keys.");
+
+/* ---------- frame loop: face, steps, scope, patterns ---------- */
+const cv=$("#scope"), g2=cv.getContext("2d"), buf=new Float32Array(2048), readout=$("#readout");
+let last=performance.now(), beats=0;
+function frame(t){
+  const dt=Math.min(.1,(t-last)/1000); last=t;
+  beats += engine.playing ? dt*state.v["seq.tempo"]/60 : (reduceMotion ? 0 : dt*.18);
+  for (const q of engine.poll()){
+    stepEls.forEach((s,j)=>s.led.classList.toggle("now", j===q.i));
+    if (q.acc){ faceHit(liveFaces); flip(stripTiles,4); }
+    else if (q.i%4===0) flip(stripTiles,1);
+  }
+  const fc = engine.cutoffNow(), d = mouthD(fc, state.v["filter.res"]);
+  liveMouths.forEach(m=>m.setAttribute("d", d));
+  readout.textContent = fmt(P.get("filter.cutoff"), fc);
+  const W=cv.width, H=cv.height;
+  g2.fillStyle=C.ink; g2.fillRect(0,0,W,H);
+  g2.strokeStyle=C.yellow; g2.lineWidth=4; g2.beginPath();
+  if (engine.scope(buf)){
+    let s=0; for (let i=1;i<1024;i++){ if (buf[i-1]<0 && buf[i]>=0){ s=i; break; } }
+    for (let i=0;i<1000;i++){ const x=i/999*W, y=H/2-buf[s+i]*H*.9; i?g2.lineTo(x,y):g2.moveTo(x,y); }
+  } else { g2.moveTo(0,H/2); g2.lineTo(W,H/2); }
+  g2.stroke();
+  stepAnims(beats);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

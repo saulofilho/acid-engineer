@@ -1,0 +1,18 @@
+[
+ {
+  "file": "squelch.json",
+  "name": "Squelch"
+ },
+ {
+  "file": "deep-dub.json",
+  "name": "Deep Dub"
+ },
+ {
+  "file": "screamer.json",
+  "name": "Screamer"
+ },
+ {
+  "file": "init.json",
+  "name": "Init"
+ }
+]

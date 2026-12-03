@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACID ENGINEER — a study synth whose filter has a face</title>
+<meta name="description" content="ACID ENGINEER is a study synthesizer built in the open: one C++ core, a plugin and a web version. The filter has a face.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="ACID ENGINEER home" id="brand"></a>
+  <nav class="nav" aria-label="Site">
+    <a href="./" aria-current="page">Home</a>
+    <a href="play/">Play</a>
+    <a href="proposal-fest/">Identity</a>
+    <a href="https://github.com/saulofilho/acid-engineer">GitHub</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1 class="sr">ACID ENGINEER</h1>
+  <div class="intro">
+    <p class="lead"><b>A study synth whose filter has a face.</b> One C++ core, built in the open, running as a plugin in your DAW and right here in the browser. Every pattern on this page is a signal, and the face's mouth is the live lowpass curve.</p>
+  </div>
+  <div class="art" id="keyart"></div>
+  <div class="hero-cta">
+    <a class="btn big" href="play/">Play it now</a>
+    <a class="btn alt" href="https://github.com/saulofilho/acid-engineer/blob/main/PLAN.md">Read the plan</a>
+    <span class="mono">Works with mouse, touch and keyboard · sound needs one click</span>
+  </div>
+
+  <section class="block" aria-labelledby="what">
+    <div class="sechead"><span class="no">01</span><h2 id="what">What it is</h2></div>
+    <div class="cards3">
+      <div class="card"><b>A synth you build to understand</b><p>Several engines, two filters, visual modulation, a sequencer and effects, written step by step, each step explained.</p></div>
+      <div class="card"><b>Two formats, one core</b><p>The same C++ core runs as a VST3 / AU / standalone plugin and, compiled to WebAssembly, in this site.</p></div>
+      <div class="card"><b>The filter has a face</b><p>The yellow face on the synth's screen smiles with the lowpass response: resonance digs dimples, drive heats it up, accents give it star eyes.</p></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="road">
+    <div class="sechead"><span class="no">02</span><h2 id="road">Roadmap</h2></div>
+    <ol class="road">
+      <li class="now"><span class="n">0</span><div><b>Site and UI shell</b><p>This site and the full interface, playing through a small Web Audio stand-in engine.</p></div><span class="st">Now</span></li>
+      <li><span class="n">1</span><div><b>Core skeleton</b><p>The C++ core in WebAssembly replaces the stand-in; the JUCE plugin opens the same UI.</p></div><span class="st">Next</span></li>
+      <li><span class="n">2</span><div><b>Voice and bridge</b><p>Analog-style voice, ladder filter, 16 voices, smoothing.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">3</span><div><b>Engines</b><p>Wavetable, sample, harmonic, granular and modal.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">4</span><div><b>Filters</b><p>Two filters, series / parallel / morph, oversampling.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">5</span><div><b>Modulation</b><p>Envelopes, LFOs, drawable functions, macros, drag and drop.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">6</span><div><b>Sequencer</b><p>Probability, ratchets, per-step modulation, arpeggiator.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">7</span><div><b>Effects</b><p>Reverb, delay, chorus, distortion, EQ, compressor.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">8</span><div><b>Visuals</b><p>3D wavetables, scope and spectrum, modulation colours.</p></div><span class="st">Planned</span></li>
+      <li><span class="n">9</span><div><b>Presets and release</b><p>Preset browser, ~50 presets, MPE, the full synth on this site.</p></div><span class="st">Planned</span></li>
+    </ol>
+  </section>
+</main>
+
+<footer class="wrap mono">
+  ACID ENGINEER · a study project · all artwork is generated in SVG · <a href="https://github.com/saulofilho/acid-engineer">source on GitHub</a>
+</footer>
+<script type="module">
+import {mount, poster, LOCKUP, INFO, mouthD, stepAnims, grain, reduceMotion} from "./js/art.js";
+grain();
+document.getElementById("brand").innerHTML = `<svg viewBox="-8 -8 676 336" aria-hidden="true">${LOCKUP}</svg>`;
+mount(document.getElementById("keyart"), poster({W:1600,H:900,hero:{x:450,y:150,w:700,h:600},min:150,U:50,seed:2026,
+  over:`<g transform="translate(30 30) scale(.62)">${LOCKUP}</g>${INFO(1150,770,1)}`, label:"ACID ENGINEER key art: our synth with the face on its screen, in a patchwork of signal patterns"}));
+// No sound here: the face idles by sweeping its own cutoff.
+const mouths = [...document.querySelectorAll(".face.live .mouth")];
+let last = performance.now(), beats = 0;
+function frame(t){
+  const dt = Math.min(.1,(t-last)/1000); last = t;
+  if (!reduceMotion){
+    beats += dt*.35;
+    const d = mouthD(420*Math.pow(2, Math.sin(t/900)*1.4), 14+6*Math.sin(t/1300));
+    mouths.forEach(m=>m.setAttribute("d", d));
+  }
+  stepAnims(beats);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

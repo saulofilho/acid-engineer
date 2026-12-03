@@ -1,0 +1,27 @@
+{
+  "format": "acid-engineer-params",
+  "version": 1,
+  "notes": "The single parameter table. phase = the PLAN phase in which the C++ core makes the parameter real; 0 means the phase 0 stand-in engine already plays it.",
+  "params": [
+    {"id": "osc.wave",     "label": "Wave",     "module": "osc",    "type": "choice", "choices": ["saw", "square"], "default": "saw", "phase": 0},
+    {"id": "osc.tune",     "label": "Tune",     "module": "osc",    "min": -12,  "max": 12,   "default": 0,    "step": 1, "unit": "st",  "curve": "lin", "phase": 0},
+    {"id": "osc.level",    "label": "Level",    "module": "osc",    "min": 0,    "max": 1,    "default": 0.8,  "unit": "",    "curve": "lin", "phase": 0},
+    {"id": "oscb.table",   "label": "Table",    "module": "oscb",   "min": 0,    "max": 1,    "default": 0,    "unit": "",    "curve": "lin", "phase": 3},
+    {"id": "oscb.morph",   "label": "Morph",    "module": "oscb",   "min": 0,    "max": 1,    "default": 0.5,  "unit": "",    "curve": "lin", "phase": 3},
+    {"id": "oscb.level",   "label": "Level",    "module": "oscb",   "min": 0,    "max": 1,    "default": 0,    "unit": "",    "curve": "lin", "phase": 3},
+    {"id": "filter.cutoff","label": "Cutoff",   "module": "filter", "min": 60,   "max": 3000, "default": 420,  "unit": "Hz",  "curve": "log", "phase": 0},
+    {"id": "filter.res",   "label": "Res",      "module": "filter", "min": 0,    "max": 24,   "default": 16,   "unit": "dB",  "curve": "lin", "phase": 0},
+    {"id": "filter.env",   "label": "Env mod",  "module": "filter", "min": 0,    "max": 1,    "default": 0.6,  "unit": "",    "curve": "lin", "phase": 0},
+    {"id": "filter.decay", "label": "Decay",    "module": "filter", "min": 0.05, "max": 1.2,  "default": 0.28, "unit": "s",   "curve": "log", "phase": 0},
+    {"id": "amp.accent",   "label": "Accent",   "module": "amp",    "min": 0,    "max": 1,    "default": 0.7,  "unit": "",    "curve": "lin", "phase": 0},
+    {"id": "amp.drive",    "label": "Drive",    "module": "amp",    "min": 0,    "max": 1,    "default": 0.3,  "unit": "",    "curve": "lin", "phase": 0},
+    {"id": "amp.volume",   "label": "Volume",   "module": "amp",    "min": 0,    "max": 1,    "default": 0.7,  "unit": "",    "curve": "lin", "phase": 0},
+    {"id": "mod.rate",     "label": "LFO rate", "module": "mod",    "min": 0.05, "max": 20,   "default": 2,    "unit": "Hz",  "curve": "log", "phase": 5},
+    {"id": "mod.depth",    "label": "Depth",    "module": "mod",    "min": 0,    "max": 1,    "default": 0,    "unit": "",    "curve": "lin", "phase": 5},
+    {"id": "fx.space",     "label": "Space",    "module": "fx",     "min": 0,    "max": 1,    "default": 0.3,  "unit": "",    "curve": "lin", "phase": 7},
+    {"id": "fx.crush",     "label": "Crush",    "module": "fx",     "min": 0,    "max": 1,    "default": 0,    "unit": "",    "curve": "lin", "phase": 7},
+    {"id": "fx.mix",       "label": "Mix",      "module": "fx",     "min": 0,    "max": 1,    "default": 0,    "unit": "",    "curve": "lin", "phase": 7},
+    {"id": "seq.tempo",    "label": "Tempo",    "module": "seq",    "min": 60,   "max": 180,  "default": 128,  "step": 1, "unit": "bpm", "curve": "lin", "phase": 0},
+    {"id": "seq.swing",    "label": "Swing",    "module": "seq",    "min": 0,    "max": 0.5,  "default": 0,    "unit": "",    "curve": "lin", "phase": 6}
+  ]
+}
