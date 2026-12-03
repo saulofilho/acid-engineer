@@ -1,7 +1,7 @@
 /* ACID ENGINEER site — Fest patchwork identity (v0.4) */
 :root{
-  --ink:#121014; --paper:#FFF4DE; --yellow:#FFD319; --red:#EE3A2C; --violet:#7B2FF7;
-  --blue:#2E5BFF; --pink:#FF4FA8; --green:#22B14C; --orange:#FF8A1E; --sky:#3EC7F4;
+  --ink:#16181F; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
+  --blue:#7CB9E8; --pink:#E87CB9; --green:#7CE8AB; --orange:#E8AB7C; --sky:#7CDDE8; --violet-text:#5E35A8;
 }
 *{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -76,7 +76,7 @@ section.block{padding:54px 0 6px}
 .knob{display:flex;flex-direction:column;align-items:center;width:88px;user-select:none;-webkit-user-select:none;touch-action:none;cursor:ns-resize}
 .knob svg{width:72px;height:72px;display:block}
 .knob .kl{font:800 14px Archivo,sans-serif;font-stretch:80%;text-transform:uppercase;margin-top:2px}
-.knob output{font:700 11px "Space Mono",monospace;color:var(--violet)}
+.knob output{font:700 11px "Space Mono",monospace;color:var(--violet-text)}
 .knob.off{cursor:not-allowed;opacity:.5}
 .knob:focus-visible{outline-offset:0}
 .seg{display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -98,7 +98,7 @@ section.block{padding:54px 0 6px}
 .half{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .half button{font:700 12px "Space Mono",monospace;border:3px solid var(--ink);background:#fff;height:34px;padding:0;cursor:pointer;min-width:0;color:var(--ink)}
 .half .note{background:var(--paper)}
-.half .tg{color:#9a9088}
+.half .tg{color:#8E93A0}
 .half .tg[aria-pressed="true"]{color:var(--ink)}
 .half .tg[aria-pressed="true"].g{background:var(--sky)}
 .half .tg[aria-pressed="true"].a{background:var(--pink)}

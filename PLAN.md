@@ -6,7 +6,7 @@ a psychedelic festival poster that plays. A patchwork of pattern tiles where eve
 pattern is a signal (saw = zigzag, square = castle line, sine = waves, resonance =
 rings, speaker = hypnotic disc, noise = confetti), flat loud colour in thick ink
 lines, Archivo 900 condensed in stacked boxes, and at the centre our own cartoon
-synth (pink cabinet, patch cables, keyboard) whose screen shows the yellow face;
+synth (pink cabinet, patch cables, keyboard) whose screen shows the lime face;
 the face's mouth is the real lowpass curve. The playable proposal is
 `docs/proposal-fest/index.html`; the earlier direction (acid chrome, v0.3) stays
 in `docs/moodboard/index.html`. The starting DSP lives in `../sintese-cpp`.

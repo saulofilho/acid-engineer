@@ -6,7 +6,7 @@ It will run in two formats from one C++ core:
 - **Plugin:** VST3 / AU / standalone (JUCE), for use in a DAW.
 - **Web:** the same core compiled to WebAssembly, running in an AudioWorklet in the browser.
 
-Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A patchwork of pattern tiles where every pattern is a signal (saw, square, sine, resonance, noise), flat loud colour in thick ink lines, a stacked-box wordmark in Archivo 900, and at the centre our own cartoon synth whose screen shows a yellow face; the face's mouth is the real lowpass filter curve.
+Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A patchwork of pattern tiles where every pattern is a signal (saw, square, sine, resonance, noise), flat loud colour in thick ink lines, a stacked-box wordmark in Archivo 900, and at the centre our own cartoon synth whose screen shows a lime face; the face's mouth is the real lowpass filter curve.
 
 ## Status
 

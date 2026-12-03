@@ -5,7 +5,7 @@
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const f1 = v => +v.toFixed(1);
 
-export const C = {ink:"#121014",paper:"#FFF4DE",yellow:"#FFD319",red:"#EE3A2C",violet:"#7B2FF7",blue:"#2E5BFF",pink:"#FF4FA8",green:"#22B14C",orange:"#FF8A1E",sky:"#3EC7F4"};
+export const C = {ink:"#16181F",paper:"#F5F6F8",yellow:"#B9E87C",red:"#E87C7C",violet:"#AB7CE8",blue:"#7CB9E8",pink:"#E87CB9",green:"#7CE8AB",orange:"#E8AB7C",sky:"#7CDDE8"};
 const INK = C.ink, LW = 5;
 const COLS = ["yellow","red","violet","blue","pink","green","orange","sky"];
 const PAIRS = [["violet","yellow"],["red","yellow"],["blue","pink"],["green","yellow"],["pink","violet"],["ink","paper"],["yellow","red"],

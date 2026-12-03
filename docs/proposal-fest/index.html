@@ -9,8 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#121014; --paper:#FFF4DE; --yellow:#FFD319; --red:#EE3A2C; --violet:#7B2FF7;
-  --blue:#2E5BFF; --pink:#FF4FA8; --green:#22B14C; --orange:#FF8A1E; --sky:#3EC7F4;
+  --ink:#16181F; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
+  --blue:#7CB9E8; --pink:#E87CB9; --green:#7CE8AB; --orange:#E8AB7C; --sky:#7CDDE8; --violet-text:#5E35A8;
 }
 *{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -48,7 +48,7 @@ section{padding:54px 0 6px}
 .btn:focus-visible,input:focus-visible{outline:4px solid var(--pink);outline-offset:2px}
 .ctl{display:flex;flex-direction:column;gap:2px;min-width:140px;flex:1}
 .ctl label{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
-.ctl output{color:var(--violet);font-weight:700}
+.ctl output{color:var(--violet-text);font-weight:700}
 input[type=range]{width:100%;accent-color:var(--violet)}
 .steps{flex-basis:100%;display:grid;grid-template-columns:repeat(16,1fr);gap:4px}
 .step{height:18px;border:3px solid var(--ink);background:#fff}
@@ -101,7 +101,7 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
 <h1 class="sr">ACID ENGINEER — Fest patchwork proposal</h1>
 
 <div class="intro">
-  <div class="kicker mono">Chosen direction · v0.4 · 2026-12-02</div>
+  <div class="kicker mono">Chosen direction · v0.4 · Aero palette 2026-12-03</div>
   <p class="lead"><b>A synth that looks like the poster for its own festival.</b>
   Flat, loud colour, thick ink lines, and a patchwork of tiles where <b>every pattern is drawn from a real signal</b>:
   saw, square, sine, resonance, noise. At the centre sits our own synth, drawn as a flat cartoon with patch cables and a keyboard; its screen shows the face, whose mouth is still the live lowpass curve.</p>
@@ -139,7 +139,7 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
       <div class="big">Squelch<br>Resonance<br>Accent</div>
       <div class="mono">Text · Archivo 400–800</div>
       <p class="mid">The filter has a face.</p>
-      <p>Wordmark set in stacked boxes: ink box, paper box, a yellow tag and a pink tagline strip. The words are stretched to fill each box exactly.</p>
+      <p>Wordmark set in stacked boxes: ink box, paper box, a lime tag and a pink tagline strip. The words are stretched to fill each box exactly.</p>
       <div class="mono">Numbers · Space Mono 700 — 128 BPM · 420 Hz · 16 dB</div>
     </div>
   </div>
@@ -147,7 +147,7 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
 
 <section>
   <div class="sechead"><span class="no">05</span><h2>The face</h2></div>
-  <p class="sub">A flat yellow sticker-face with a heavy ink outline and a hard offset shadow. Pill eyes, and a mouth that is the lowpass response mirrored: the passband is the lips, the roll-off lifts the corners and the resonance peak digs dimples.</p>
+  <p class="sub">A flat lime sticker-face with a heavy ink outline and a hard offset shadow. Pill eyes, and a mouth that is the lowpass response mirrored: the passband is the lips, the roll-off lifts the corners and the resonance peak digs dimples.</p>
   <div class="grid" id="states"></div>
 </section>
 
@@ -166,7 +166,7 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
       <figcaption class="mono">Release poster, portrait</figcaption></figure>
     <figure class="f-phone"><div id="phone"></div>
       <figcaption class="mono">Web version, mobile</figcaption></figure>
-    <figure class="f-stick"><div class="art" id="stickers" style="background:#EBD9B4"></div>
+    <figure class="f-stick"><div class="art" id="stickers" style="background:#E4E7EC"></div>
       <figcaption class="mono">Sticker sheet</figcaption></figure>
   </div>
 </section>
@@ -204,7 +204,7 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const f1 = v => +v.toFixed(1);
-const C = {ink:"#121014",paper:"#FFF4DE",yellow:"#FFD319",red:"#EE3A2C",violet:"#7B2FF7",blue:"#2E5BFF",pink:"#FF4FA8",green:"#22B14C",orange:"#FF8A1E",sky:"#3EC7F4"};
+const C = {ink:"#16181F",paper:"#F5F6F8",yellow:"#B9E87C",red:"#E87C7C",violet:"#AB7CE8",blue:"#7CB9E8",pink:"#E87CB9",green:"#7CE8AB",orange:"#E8AB7C",sky:"#7CDDE8"};
 const COLS = ["yellow","red","violet","blue","pink","green","orange","sky"];
 const PAIRS = [["violet","yellow"],["red","yellow"],["blue","pink"],["green","yellow"],["pink","violet"],["ink","paper"],["yellow","red"],
   ["orange","violet"],["sky","blue"],["blue","yellow"],["yellow","ink"],["pink","red"],["green","ink"],["red","sky"],["violet","pink"],["paper","red"],["sky","ink"],["orange","ink"]];
@@ -439,9 +439,9 @@ $("#pats").innerHTML = PATINFO.map(([k,pair,t,d],i)=>{
 bind($("#pats"), PATINFO.map(x=>x.m));
 
 /* ---------------- 03 palette ---------------- */
-const PAL = [["Ink","#121014","outlines, gutters, wordmark box"],["Paper","#FFF4DE","page, second wordmark box"],["Face yellow","#FFD319","the face, play, tags"],
-  ["Stage blue","#2E5BFF","the face's stage"],["Ray violet","#7B2FF7","rays, controls"],["Accent pink","#FF4FA8","accents, cheeks, tagline"],
-  ["Heat red","#EE3A2C","drive, warnings"],["Drive orange","#FF8A1E","the face under drive"],["Patch green","#22B14C","patterns only"],["Step sky","#3EC7F4","steps, sweat, links"]];
+const PAL = [["Ink","#16181F","outlines, gutters, wordmark box"],["Paper","#F5F6F8","page, second wordmark box"],["Face lime","#B9E87C","the face, play, tags"],
+  ["Stage blue","#7CB9E8","the face's stage"],["Ray violet","#AB7CE8","rays, controls"],["Accent pink","#E87CB9","accents, cheeks, tagline"],
+  ["Heat coral","#E87C7C","drive, warnings"],["Drive orange","#E8AB7C","the face under drive"],["Patch green","#7CE8AB","patterns only"],["Step aqua","#7CDDE8","steps, sweat, links"]];
 $("#pal").innerHTML = PAL.map(([n,h,u])=>`<div class="sw"><i style="background:${h}"></i><div><b>${n}</b><span class="mono">${h}</span><br>${u}</div></div>`).join("");
 
 /* ---------------- 04 lockup ---------------- */
@@ -506,7 +506,7 @@ mount($("#poster"), poster({W:900,H:1200,hero:{x:150,y:400,w:600,h:600},min:150,
   const disc=(cx,cy,r)=>`<circle cx="${cx+5}" cy="${cy+7}" r="${r}" fill="rgba(18,16,20,.25)"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="2"/>`;
   const ic=(name,c,cx,cy,s)=>`<svg x="${cx-s/2}" y="${cy-s/2}" width="${s}" height="${s}" viewBox="0 0 100 100">${ICON[name](c)}</svg>`;
   $("#stickers").innerHTML = `<svg viewBox="0 0 600 420" role="img" aria-label="Sticker sheet">
-    <rect width="600" height="420" fill="#EBD9B4"/>
+    <rect width="600" height="420" fill="#E4E7EC"/>
     ${disc(140,150,118)}<svg x="38" y="44" width="200" height="200" viewBox="0 0 240 240" overflow="visible">${faceInner({fc:420,q:22,mood:"grin"})}</svg>
     <g transform="translate(304 52) rotate(-5) scale(.4)"><rect x="-6" y="-2" width="704" height="360" rx="26" fill="rgba(18,16,20,.25)"/><rect x="-22" y="-22" width="704" height="360" rx="26" fill="#fff" stroke="${INK}" stroke-width="4"/>${LOCKUP}</g>
     ${disc(232,338,56)}${ic("knob",C.yellow,232,338,84)}
