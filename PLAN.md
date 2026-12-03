@@ -1,12 +1,14 @@
 # ACID ENGINEER: plano
 
 Sintetizador de estudo em dois formatos. **Nome: ACID ENGINEER** (em inglês; nenhum
-synth com esse nome encontrado em 2026-12-02). **Identidade visual (v0.3):** acid
-liquid chrome (ouro, prata e cobre sobre névoa violeta com granulação), serifa macia
-dos anos 70 em metal, glitch nos acentos e smiley ácido desenhado à mão em marcador
-amarelo (#ECE53A): contorno torto que derrete com o drive, olhos em traços longos,
-boca = curva real do lowpass; cada rosto é gerado por seed, e os campos de rostos
-sobre preto granulado viram pôster e textura. Mood board
+synth com esse nome encontrado em 2026-12-02). **Identidade visual (v0.4, escolhida):**
+"Fest patchwork": pôster de festival psicodélico, com mosaico de blocos de padrões
+onde cada padrão é um sinal (saw = zigue-zague, square = ameia, sine = ondas,
+ressonância = anéis, alto-falante = disco hipnótico, ruído = confete), cores chapadas
+fortes em contorno de tinta grosso, Archivo 900 condensada em caixas empilhadas, e no
+centro o nosso synth em cartum (gabinete rosa, cabos de patch, teclado) com a tela do
+rosto amarelo, cuja boca = curva real do lowpass. Proposta jogável em
+`docs/proposal-fest/index.html`; a direção anterior (acid chrome, v0.3) fica no mood board
 em `docs/moodboard/index.html`. O DSP de partida está em `../sintese-cpp`.
 
 Um sintetizador no estilo do Pigments (vários motores, dois filtros, modulação
