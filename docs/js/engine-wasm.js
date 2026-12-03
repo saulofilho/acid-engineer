@@ -1,0 +1,65 @@
+// The ACID ENGINEER C++ core in the browser: WASM inside an AudioWorklet.
+// Implements the same engine interface as the phase 0 stand-in (engine.js),
+// so the UI does not know which one it talks to.
+const base = new URL("..", import.meta.url);
+
+export class WasmEngine {
+  static supported(){ return typeof AudioWorkletNode === "function" && typeof WebAssembly === "object"; }
+
+  constructor(table){
+    this.name = "C++ core (WebAssembly)";
+    this.table = table;
+    this.index = new Map(table.map((p,i)=>[p.id,i]));
+    this.v = Object.fromEntries(table.map(p=>[p.id,p.default]));
+    this.pattern = Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0}));
+    this.ctx = null; this.node = null; this.playing = false; this.held = new Set();
+    this.events = []; this.fc = this.v["filter.cutoff"]; this.scopeBuf = null; this.starting = null;
+  }
+
+  ensure(){ return this.starting ||= this._start(); }
+  async _start(){
+    const ctx = this.ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+    const [bytes] = await Promise.all([
+      fetch(new URL("wasm/acid-engineer.wasm", base)).then(r=>{ if (!r.ok) throw new Error("wasm "+r.status); return r.arrayBuffer(); }),
+      ctx.audioWorklet.addModule(new URL("js/worklet.js", base)),
+    ]);
+    this.node = new AudioWorkletNode(ctx, "acid-engineer", {numberOfInputs:0, outputChannelCount:[2]});
+    this.node.port.onmessage = e => {
+      const m = e.data;
+      if (m.type === "tele"){ this.fc = m.fc; this.scopeBuf = m.scope; this.events.push(...m.steps); }
+    };
+    this.node.port.postMessage({type:"init", bytes}, [bytes]);
+    this.table.forEach(p => this._sendParam(p.id));
+    this._sendPattern();
+    this.node.connect(ctx.destination);
+    if (ctx.state !== "running") await ctx.resume();
+  }
+  _post(m){ this.node?.port.postMessage(m); }
+  _sendParam(id){
+    const p = this.table[this.index.get(id)], v = this.v[id];
+    this._post({type:"param", i:this.index.get(id), v: p.type==="choice" ? p.choices.indexOf(v) : v});
+  }
+  _sendPattern(){ this.pattern.forEach((s,i) => this._post({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+
+  setParam(id, value){ if (!this.index.has(id)) return; this.v[id] = value; this._sendParam(id); }
+  getParam(id){ return this.v[id]; }
+  setPattern(steps){ this.pattern = steps.map(s=>({...s})); this._sendPattern(); }
+
+  async noteOn(midi){ await this.ensure(); this.held.add(midi); this._post({type:"note", on:true, m:midi}); }
+  noteOff(midi){ this.held.delete(midi); this._post({type:"note", on:false, m:midi}); }
+  async play(){ await this.ensure(); if (this.playing) return; this.playing = true; this._post({type:"play"}); }
+  stop(){ if (!this.playing) return; this.playing = false; this._post({type:"stop"}); this.events.length = 0; }
+
+  poll(){
+    if (!this.ctx) return [];
+    const now = this.ctx.currentTime, out = [];
+    while (this.events.length && this.events[0].t <= now) out.push(this.events.shift());
+    return out;
+  }
+  cutoffNow(){ return this.fc; }
+  scope(buf){
+    if (!this.scopeBuf || (!this.playing && !this.held.size)) return false;
+    buf.set(this.scopeBuf.subarray(0, Math.min(buf.length, this.scopeBuf.length)));
+    return true;
+  }
+}

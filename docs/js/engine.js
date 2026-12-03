@@ -27,6 +27,7 @@ function driveCurve(d){
 
 export class StandInEngine {
   constructor(table){
+    this.name = "stand-in (Web Audio)";
     this.table = new Map(table.map(p=>[p.id,p]));
     this.v = Object.fromEntries(table.map(p=>[p.id,p.default]));
     this.pattern = Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0}));

@@ -10,8 +10,16 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 0, site and UI shell.** The site and the full interface are built; the sound comes
-from a small Web Audio stand-in engine until the C++ core replaces it in phase 1.
+**Phase 1a, core in the browser.** The site and the full interface are built (phase 0), and
+`/play/` now sounds through the C++ core compiled to WebAssembly and running in an AudioWorklet.
+The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. Next is phase 1b,
+the JUCE plugin shell.
+
+- [`core/`](core/): the C++ core (`engine.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
+  parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
+- [`tests/`](tests/): native tests and the WASM-vs-native equivalence test.
+- [`docs/js/worklet.js`](docs/js/worklet.js) and [`docs/js/engine-wasm.js`](docs/js/engine-wasm.js):
+  the AudioWorklet and the engine-interface wrapper for the core.
 
 - [`docs/index.html`](docs/index.html): the landing page (key art, what it is, roadmap).
 - [`docs/play/`](docs/play/index.html): the synth. Six modules (Osc A, Filter with the face screen,
@@ -26,6 +34,15 @@ from a small Web Audio stand-in engine until the C++ core replaces it in phase 1
 - [`PLAN.md`](PLAN.md): architecture and phases 0–9 (site and UI first, then the C++ core).
 - [`docs/proposal-fest/`](docs/proposal-fest/index.html): the chosen direction, v0.4 (playable key art, pattern library, palette, type, face, spot objects, plugin/poster/mobile/sticker mock-ups).
 - [`docs/moodboard/`](docs/moodboard/index.html): the earlier acid-chrome mood board, v0.3, kept for reference.
+
+To build and test the core (needs clang++, Emscripten and Node):
+
+```bash
+make
+```
+
+This regenerates the parameter header, runs the native tests (writing `out/squelch.wav`), builds
+`docs/wasm/acid-engineer.wasm` and checks that the WASM render matches the native one.
 
 To see the pages locally:
 

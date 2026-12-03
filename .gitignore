@@ -3,3 +3,4 @@ build/
 out/
 node_modules/
 *.wasm
+!docs/wasm/acid-engineer.wasm

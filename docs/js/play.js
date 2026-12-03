@@ -1,14 +1,17 @@
 // /play/ — the single ACID ENGINEER UI, talking to the engine interface.
-// Phase 0: the engine is the Web Audio stand-in in engine.js.
+// Phase 1: the C++ core in WASM (engine-wasm.js); add ?engine=standin for the phase 0 stand-in.
 import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAnims, flip, grain, skinFor, faceHit, reduceMotion} from "./art.js";
 import {StandInEngine} from "./engine.js";
+import {WasmEngine} from "./engine-wasm.js";
 
 grain();
 const $ = s => document.querySelector(s);
 const STORE = "acid-engineer/state";
 const table = (await (await fetch("../js/params.json")).json()).params;
 const P = new Map(table.map(p=>[p.id,p]));
-const engine = new StandInEngine(table);
+const wantStandIn = new URLSearchParams(location.search).get("engine") === "standin";
+const engine = !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
+document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
 /* ---------- chrome: brand + patchwork strip ---------- */

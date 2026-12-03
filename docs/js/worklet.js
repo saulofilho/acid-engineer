@@ -1,0 +1,60 @@
+// AudioWorklet that runs the ACID ENGINEER C++ core (standalone WASM).
+// Main thread -> worklet: {type:"init", bytes} first, then param / step / note / play / stop.
+// Worklet -> main thread, about 45 times a second: {type:"tele", fc, steps:[{i,acc,t}], scope}.
+const TELE_BLOCKS = 8;   // 8 x 128 samples between telemetry messages
+const SCOPE = 1024;
+
+class AcidEngineProcessor extends AudioWorkletProcessor {
+  constructor(){
+    super();
+    this.x = null; this.pending = []; this.blocks = 0; this.steps = [];
+    this.lastCount = 0; this.ring = new Float32Array(SCOPE*2); this.ringPos = 0; this.active = false;
+    this.port.onmessage = e => this.x ? this.handle(e.data) : this.queue(e.data);
+  }
+  async queue(msg){
+    if (msg.type !== "init"){ this.pending.push(msg); return; }
+    const module = await WebAssembly.compile(msg.bytes);
+    // The module needs no imports today; stub any that appear later.
+    const imports = {};
+    for (const imp of WebAssembly.Module.imports(module)){
+      (imports[imp.module] ||= {})[imp.name] = imp.kind === "function" ? () => 0 : undefined;
+    }
+    const inst = await WebAssembly.instantiate(module, imports);
+    this.x = inst.exports;
+    this.x._initialize?.();
+    this.x.ae_init(sampleRate);
+    this.lastCount = this.x.ae_step_count();
+    this.pending.forEach(m => this.handle(m)); this.pending = [];
+    this.port.postMessage({type:"ready"});
+  }
+  handle(m){
+    const x = this.x;
+    switch (m.type){
+      case "param": x.ae_set_param(m.i, m.v); break;
+      case "step": x.ae_set_step(m.i, m.n, m.g, m.a, m.s); break;
+      case "note": m.on ? x.ae_note_on(m.m) : x.ae_note_off(m.m); this.active = true; break;
+      case "play": x.ae_play(); this.active = true; break;
+      case "stop": x.ae_stop(); break;
+    }
+  }
+  process(_inputs, outputs){
+    const out = outputs[0];
+    if (!this.x || !out.length) return true;
+    const n = out[0].length, x = this.x;
+    x.ae_process(n);
+    const buf = new Float32Array(x.memory.buffer, x.ae_buffer(), n);
+    for (let c = 0; c < out.length; c++) out[c].set(buf);
+    for (let i = 0; i < n; i++){ this.ring[this.ringPos] = buf[i]; this.ringPos = (this.ringPos+1) % this.ring.length; }
+    const count = x.ae_step_count();
+    if (count !== this.lastCount){ this.lastCount = count; this.steps.push({i:x.ae_last_step(), acc:!!x.ae_last_accent(), t:currentTime}); }
+    if (++this.blocks >= TELE_BLOCKS){
+      this.blocks = 0;
+      const scope = new Float32Array(SCOPE*2);
+      scope.set(this.ring.subarray(this.ringPos)); scope.set(this.ring.subarray(0, this.ringPos), this.ring.length-this.ringPos);
+      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), steps:this.steps, scope}, [scope.buffer]);
+      this.steps = [];
+    }
+    return true;
+  }
+}
+registerProcessor("acid-engineer", AcidEngineProcessor);

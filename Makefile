@@ -1,0 +1,53 @@
+# ACID ENGINEER build (phase 1a: core, native tests, WebAssembly).
+# The plugin shell (JUCE, CMake) arrives in phase 1b.
+#
+#   make          params + test + wasm + equivalence
+#   make test     native tests, writes out/squelch.wav
+#   make wasm     docs/wasm/acid-engineer.wasm for the site
+#   make equiv    WASM render vs native render (needs node)
+
+CXX  ?= clang++
+EMCC ?= emcc
+CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Icore
+
+# macOS Command Line Tools ship incomplete libc++ headers; use the SDK's.
+ifeq ($(shell uname),Darwin)
+  SDK := $(shell xcrun --show-sdk-path 2>/dev/null)
+  ifneq ($(SDK),)
+    CXXFLAGS += -stdlib++-isystem $(SDK)/usr/include/c++/v1
+  endif
+endif
+
+CORE := core/engine.cpp
+HDRS := core/engine.h core/params.gen.h
+WASM := docs/wasm/acid-engineer.wasm
+EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent
+
+.PHONY: all test wasm equiv params clean
+all: params test wasm equiv
+
+params: core/params.gen.h
+core/params.gen.h: docs/js/params.json tools/gen_params.py
+	python3 tools/gen_params.py
+
+build/native_test: tests/native_test.cpp $(CORE) $(HDRS)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -o $@ tests/native_test.cpp $(CORE)
+
+test: build/native_test
+	@mkdir -p out
+	./build/native_test
+
+wasm: $(WASM)
+$(WASM): $(CORE) core/wasm_api.cpp $(HDRS)
+	@mkdir -p docs/wasm
+	$(EMCC) -std=c++17 -O3 -Icore -fno-exceptions -fno-rtti \
+	  -sSTANDALONE_WASM --no-entry -sINITIAL_MEMORY=1MB -sSTACK_SIZE=64KB \
+	  -sEXPORTED_FUNCTIONS=$(shell echo $(EXPORTS) | sed 's/[^,]*/_&/g') \
+	  -o $@ $(CORE) core/wasm_api.cpp
+
+equiv: $(WASM) test
+	node tests/wasm_equivalence.mjs
+
+clean:
+	rm -rf build out
