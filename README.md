@@ -53,8 +53,15 @@ make plugin
 ```
 
 The VST3, AU and standalone app land in `build-plugin/AcidEngineer_artefacts/Release/`.
-Copy the VST3 to `~/Library/Audio/Plug-Ins/VST3/` and the AU to `~/Library/Audio/Plug-Ins/Components/`
-to load them in a DAW. Both pass [pluginval](https://github.com/Tracktion/pluginval) at strictness 10, and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+To load them in a DAW, copy them to the user plug-in folders (create the folders first: if
+`VST3` does not exist, `cp -R` turns the bundle itself into a folder named `VST3`):
+
+```bash
+mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+cp -R "build-plugin/AcidEngineer_artefacts/Release/VST3/ACID ENGINEER.vst3" ~/Library/Audio/Plug-Ins/VST3/
+cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~/Library/Audio/Plug-Ins/Components/
+```
+ Both pass [pluginval](https://github.com/Tracktion/pluginval) at strictness 10, and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 
