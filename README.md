@@ -54,7 +54,7 @@ make plugin
 
 The VST3, AU and standalone app land in `build-plugin/AcidEngineer_artefacts/Release/`.
 Copy the VST3 to `~/Library/Audio/Plug-Ins/VST3/` and the AU to `~/Library/Audio/Plug-Ins/Components/`
-to load them in a DAW. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+to load them in a DAW. Both pass [pluginval](https://github.com/Tracktion/pluginval) at strictness 10, and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 
