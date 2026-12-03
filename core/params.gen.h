@@ -5,6 +5,8 @@ namespace ae {
 
 struct ParamInfo {
     const char* id;
+    const char* label;
+    const char* choices;  // "a|b" for choice parameters, else empty
     float min, max, def;
     bool log;
     int phase;  // PLAN phase in which the core makes it real
@@ -35,26 +37,26 @@ enum Param : int {
 };
 
 inline constexpr ParamInfo kParams[kParamCount] = {
-    {"osc.wave", 0.0f, 1.0f, 0.0f, false, 0},
-    {"osc.tune", -12.0f, 12.0f, 0.0f, false, 0},
-    {"osc.level", 0.0f, 1.0f, 0.8f, false, 0},
-    {"oscb.table", 0.0f, 1.0f, 0.0f, false, 3},
-    {"oscb.morph", 0.0f, 1.0f, 0.5f, false, 3},
-    {"oscb.level", 0.0f, 1.0f, 0.0f, false, 3},
-    {"filter.cutoff", 60.0f, 3000.0f, 420.0f, true, 0},
-    {"filter.res", 0.0f, 24.0f, 16.0f, false, 0},
-    {"filter.env", 0.0f, 1.0f, 0.6f, false, 0},
-    {"filter.decay", 0.05f, 1.2f, 0.28f, true, 0},
-    {"amp.accent", 0.0f, 1.0f, 0.7f, false, 0},
-    {"amp.drive", 0.0f, 1.0f, 0.3f, false, 0},
-    {"amp.volume", 0.0f, 1.0f, 0.7f, false, 0},
-    {"mod.rate", 0.05f, 20.0f, 2.0f, true, 5},
-    {"mod.depth", 0.0f, 1.0f, 0.0f, false, 5},
-    {"fx.space", 0.0f, 1.0f, 0.3f, false, 7},
-    {"fx.crush", 0.0f, 1.0f, 0.0f, false, 7},
-    {"fx.mix", 0.0f, 1.0f, 0.0f, false, 7},
-    {"seq.tempo", 60.0f, 180.0f, 128.0f, false, 0},
-    {"seq.swing", 0.0f, 0.5f, 0.0f, false, 6},
+    {"osc.wave", "Wave", "saw|square", 0.0f, 1.0f, 0.0f, false, 0},
+    {"osc.tune", "Tune", "", -12.0f, 12.0f, 0.0f, false, 0},
+    {"osc.level", "Level", "", 0.0f, 1.0f, 0.8f, false, 0},
+    {"oscb.table", "Table", "", 0.0f, 1.0f, 0.0f, false, 3},
+    {"oscb.morph", "Morph", "", 0.0f, 1.0f, 0.5f, false, 3},
+    {"oscb.level", "Level", "", 0.0f, 1.0f, 0.0f, false, 3},
+    {"filter.cutoff", "Cutoff", "", 60.0f, 3000.0f, 420.0f, true, 0},
+    {"filter.res", "Res", "", 0.0f, 24.0f, 16.0f, false, 0},
+    {"filter.env", "Env mod", "", 0.0f, 1.0f, 0.6f, false, 0},
+    {"filter.decay", "Decay", "", 0.05f, 1.2f, 0.28f, true, 0},
+    {"amp.accent", "Accent", "", 0.0f, 1.0f, 0.7f, false, 0},
+    {"amp.drive", "Drive", "", 0.0f, 1.0f, 0.3f, false, 0},
+    {"amp.volume", "Volume", "", 0.0f, 1.0f, 0.7f, false, 0},
+    {"mod.rate", "LFO rate", "", 0.05f, 20.0f, 2.0f, true, 5},
+    {"mod.depth", "Depth", "", 0.0f, 1.0f, 0.0f, false, 5},
+    {"fx.space", "Space", "", 0.0f, 1.0f, 0.3f, false, 7},
+    {"fx.crush", "Crush", "", 0.0f, 1.0f, 0.0f, false, 7},
+    {"fx.mix", "Mix", "", 0.0f, 1.0f, 0.0f, false, 7},
+    {"seq.tempo", "Tempo", "", 60.0f, 180.0f, 128.0f, false, 0},
+    {"seq.swing", "Swing", "", 0.0f, 0.5f, 0.0f, false, 6},
 };
 
 }  // namespace ae

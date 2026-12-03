@@ -15,6 +15,8 @@ ifeq ($(shell uname),Darwin)
   SDK := $(shell xcrun --show-sdk-path 2>/dev/null)
   ifneq ($(SDK),)
     CXXFLAGS += -stdlib++-isystem $(SDK)/usr/include/c++/v1
+    # JUCE runs nested CMake builds (juceaide, the VST3 helper); they read the environment.
+    PLUGIN_ENV := CXXFLAGS="-stdlib++-isystem $(SDK)/usr/include/c++/v1" OBJCXXFLAGS="-stdlib++-isystem $(SDK)/usr/include/c++/v1"
   endif
 endif
 
@@ -23,7 +25,7 @@ HDRS := core/engine.h core/params.gen.h
 WASM := docs/wasm/acid-engineer.wasm
 EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent
 
-.PHONY: all test wasm equiv params clean
+.PHONY: all test wasm equiv params clean plugin
 all: params test wasm equiv
 
 params: core/params.gen.h
@@ -49,5 +51,10 @@ $(WASM): $(CORE) core/wasm_api.cpp $(HDRS)
 equiv: $(WASM) test
 	node tests/wasm_equivalence.mjs
 
+# JUCE plugin (VST3 / AU / standalone). The first run downloads JUCE.
+plugin: params
+	$(PLUGIN_ENV) cmake -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release
+	$(PLUGIN_ENV) cmake --build build-plugin
+
 clean:
-	rm -rf build out
+	rm -rf build out build-plugin

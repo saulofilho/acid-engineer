@@ -10,13 +10,15 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 1a, core in the browser.** The site and the full interface are built (phase 0), and
-`/play/` now sounds through the C++ core compiled to WebAssembly and running in an AudioWorklet.
-The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. Next is phase 1b,
-the JUCE plugin shell.
+**Phase 1b, plugin shell.** The site and the full interface are built (phase 0), `/play/`
+sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
+JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView.
+The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. Next: a guided tour
+and a How it works page, then phase 2.
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
+- [`plugin/`](plugin/): the JUCE processor and the WebView editor; [`CMakeLists.txt`](CMakeLists.txt) fetches JUCE 8.
 - [`tests/`](tests/): native tests and the WASM-vs-native equivalence test.
 - [`docs/js/worklet.js`](docs/js/worklet.js) and [`docs/js/engine-wasm.js`](docs/js/engine-wasm.js):
   the AudioWorklet and the engine-interface wrapper for the core.
@@ -43,6 +45,16 @@ make
 
 This regenerates the parameter header, runs the native tests (writing `out/squelch.wav`), builds
 `docs/wasm/acid-engineer.wasm` and checks that the WASM render matches the native one.
+
+To build the plugin (needs CMake and Ninja; the first run downloads JUCE):
+
+```bash
+make plugin
+```
+
+The VST3, AU and standalone app land in `build-plugin/AcidEngineer_artefacts/Release/`.
+Copy the VST3 to `~/Library/Audio/Plug-Ins/VST3/` and the AU to `~/Library/Audio/Plug-Ins/Components/`
+to load them in a DAW. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 

@@ -1,0 +1,64 @@
+// The ACID ENGINEER core inside the plugin: the page runs in JUCE's WebView and
+// talks to the AudioProcessor through window.__JUCE__.backend events.
+// Same engine interface as engine.js and engine-wasm.js.
+//   page -> plugin: event "ae" {type: param | step | note | play | stop | name | hello}
+//   plugin -> page: event "tele" {fc, steps:[{i,acc}], scope:[...], params?:{changed}}
+//                   event "state" {name, params, pattern, playing}
+export class PluginEngine {
+  static supported(){ return !!(window.__JUCE__ && window.__JUCE__.backend); }
+
+  constructor(table){
+    this.name = "C++ core (plugin)";
+    this.table = table;
+    this.byId = new Map(table.map(p=>[p.id,p]));
+    this.v = Object.fromEntries(table.map(p=>[p.id,p.default]));
+    this.playing = false; this.held = new Set(); this.events = []; this.fc = this.v["filter.cutoff"];
+    this.scopeBuf = null; this.onHostParam = null; this.onHostState = null;
+    this.backend = window.__JUCE__.backend;
+    this.backend.addEventListener("tele", m => {
+      this.fc = m.fc;
+      if (m.steps) this.events.push(...m.steps);
+      if (m.scope) this.scopeBuf = m.scope;
+      if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
+    });
+    this.backend.addEventListener("state", s => this.onHostState?.(this._stateFromHost(s)));
+  }
+  _send(m){ this.backend.emitEvent("ae", m); }
+  _fromHost(id, v){ const p = this.byId.get(id); return p?.type==="choice" ? p.choices[Math.round(v)] ?? p.default : v; }
+  _stateFromHost(s){
+    const params = {};
+    for (const [id,v] of Object.entries(s.params || {})) params[id] = this._fromHost(id, v);
+    this.playing = !!s.playing;
+    return {...s, params};
+  }
+  /** Ask the plugin for its saved state; resolves with a preset object, or null. */
+  hostState(){
+    return new Promise(resolve => {
+      const prev = this.onHostState, t = setTimeout(()=>{ this.onHostState = prev; resolve(null); }, 800);
+      this.onHostState = s => { clearTimeout(t); this.onHostState = prev; resolve(s); };
+      this._send({type:"hello"});
+    });
+  }
+
+  ensure(){ return Promise.resolve(); }
+  setParam(id, value){
+    const p = this.byId.get(id); if (!p) return;
+    this.v[id] = value;
+    this._send({type:"param", id, v: p.type==="choice" ? p.choices.indexOf(value) : value});
+  }
+  getParam(id){ return this.v[id]; }
+  setPattern(steps){ steps.forEach((s,i) => this._send({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+  setName(name){ this._send({type:"name", name}); }
+  async noteOn(midi){ this.held.add(midi); this._send({type:"note", on:true, m:midi}); }
+  noteOff(midi){ this.held.delete(midi); this._send({type:"note", on:false, m:midi}); }
+  async play(){ this.playing = true; this._send({type:"play"}); }
+  stop(){ this.playing = false; this._send({type:"stop"}); this.events.length = 0; }
+  poll(){ const out = this.events; this.events = []; return out; }
+  cutoffNow(){ return this.fc; }
+  scope(buf){
+    if (!this.scopeBuf) return false;
+    const n = Math.min(buf.length, this.scopeBuf.length);
+    for (let i = 0; i < n; i++) buf[i] = this.scopeBuf[i];
+    return true;
+  }
+}

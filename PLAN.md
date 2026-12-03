@@ -86,7 +86,7 @@ and the same UI is loaded into the JUCE plugin's WebView.
 |---|---|---|---|
 | 0 | **Site and UI shell** (built 2026-12-03) | GitHub Pages site in the Fest identity: a landing page and a `/play/` page with the full synth layout (every module, knobs, sequencer, face screen) in plain HTML/JS, no build step. The parameter table as JSON. A stand-in engine in Web Audio nodes behind the engine interface, so the page plays (saw/square, lowpass, envelope, drive, 16-step sequencer). JSON presets save and load. Works with mouse, keyboard and touch | UI architecture, parameter tables, Web Audio basics, accessible custom controls |
 | 1a | **Core in the browser** (built 2026-12-03) | C++ core (`core/`) with the phase 0 voice and sequencer; C++ parameter table generated from `params.json`; standalone WASM (21 KB, no imports) in an AudioWorklet behind the same engine interface; native tests and a WASM-vs-native equivalence test; `make` builds and tests everything | Emscripten, AudioWorklet, standalone WASM, telemetry from the audio thread |
-| 1b | **Plugin shell** | CMake + JUCE 8: VST3 / AU / standalone that opens the same UI in its WebView, loads in Ableton and passes pluginval; MIDI in. Needs CMake and Ninja (and maybe full Xcode) installed | Plugin lifecycle, audio threads, WebView bridge |
+| 1b | **Plugin shell** (built 2026-12-03) | CMake + JUCE 8.0.17: VST3 / AU / standalone that opens the same `/play/` UI in its WebView (`docs/js/engine-plugin.js` talks to the processor through JUCE events); phase 0–1 parameters exposed to the host, pattern and preset name saved with the host state; MIDI in. `make plugin` builds it. Still to check: loading in Ableton and a pluginval pass | Plugin lifecycle, audio threads, WebView bridge |
 | 2 | **Voice and bridge** | VA + ladder + ADSR, 16 voices, stealing with fades, smoothing; all of phase 0's controls now drive the core | Voice management, smoothing, UI ↔ audio bridge |
 | 3 | **Engines** | Two slots + utility: wavetable (loading `.wav` with FFT mipmaps), sample, harmonic, granular, modal | Each synthesis technique; loading files off the audio thread |
 | 4 | **Filters** | Two filters in series/parallel/morph; ladder, SVF, comb, formant and more; oversampling for the non-linear ones | ZDF/TPT, saturation, oversampling |
@@ -95,6 +95,15 @@ and the same UI is loaded into the JUCE plugin's WebView.
 | 7 | **Effects** | Two inserts + one send; reverb (FDN), delay, chorus, distortion, EQ, compressor | Reverb, modulated delays, dynamics |
 | 8 | **Visuals** | 3D wavetable view (WebGL), scope and spectrum from the core, colours per modulation source, resizable window | WebGL, a reactive UI that never blocks audio |
 | 9 | **Presets and release** | Preset browser with tags, ~50 presets, MPE, CPU profile; the site's `/play/` runs the full WASM synth | Serialization, optimization, publishing |
+
+### Learning layer (grows with the phases)
+
+Two parts of the site and the plugin teach as well as play. Both use the same UI and the real engine, and each phase adds its chapters as its modules land.
+
+- **Guided tour** of `/play/`: short steps that point at one control at a time (a highlight and a callout), ask the player to do something ("turn Cutoff down", "switch step 5 to Accent") and wait until they have, so the ear learns what each knob does. Skippable, resumable, works with keyboard and touch, and opens in the plugin too. First chapters cover phase 0–1 (oscillator, filter, envelope, accent and slide, sequencer); later phases add theirs.
+- **How it works**: a page about how a subtractive synth works, from sound wave to speaker: oscillator and harmonics, filter and resonance, envelopes, VCA and drive, then accent and slide, sequencer, and later wavetables, modulation and effects. Every section has a small live demo (scope, spectrum, the face's mouth as the filter curve) driven by the same engine, plus a "try it in /play/" link that starts the matching tour step.
+
+Plan: the first tour chapters and the How it works page after phase 1b (they need only what already exists); each later phase adds a tour chapter and a How it works section as part of its "done".
 
 From phase 3 on the order is flexible. Phase 5 (modulation) can come right after phase 2.
 

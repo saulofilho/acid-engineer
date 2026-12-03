@@ -3,6 +3,7 @@
 import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAnims, flip, grain, skinFor, faceHit, reduceMotion} from "./art.js";
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
+import {PluginEngine} from "./engine-plugin.js";
 
 grain();
 const $ = s => document.querySelector(s);
@@ -10,7 +11,10 @@ const STORE = "acid-engineer/state";
 const table = (await (await fetch("../js/params.json")).json()).params;
 const P = new Map(table.map(p=>[p.id,p]));
 const wantStandIn = new URLSearchParams(location.search).get("engine") === "standin";
-const engine = !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
+const inPlugin = PluginEngine.supported();
+const engine = inPlugin ? new PluginEngine(table)
+  : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
+if (inPlugin) document.documentElement.classList.add("in-plugin");
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -123,7 +127,7 @@ table.filter(p=>p.module==="seq").forEach(p => transport.insertBefore(knob(p, ki
 
 /* ---------- state ---------- */
 let saveT = 0;
-function persist(){ clearTimeout(saveT); saveT = setTimeout(()=>{ try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch {} }, 300); }
+function persist(){ if (inPlugin) return; clearTimeout(saveT); saveT = setTimeout(()=>{ try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch {} }, 300); }
 function set(id, v){
   state.v[id] = v; engine.setParam(id, v); views.get(id)?.update(v);
   if (id==="amp.drive") liveSkins.forEach(s=>s.setAttribute("fill", skinFor(v)));
@@ -149,6 +153,7 @@ function applyPreset(o){
   }
   state.pattern = sanitizePattern(o.pattern); engine.setPattern(state.pattern); drawSteps();
   state.name = String(o.name || "Untitled").slice(0,40); $("#presetName").value = state.name;
+  engine.setName?.(state.name);
   persist();
 }
 const status = msg => { $("#status").textContent = msg; };
@@ -205,7 +210,7 @@ async function togglePlay(){
 $("#play").addEventListener("click", togglePlay);
 $("#mutate").addEventListener("click", mutate);
 $("#clear").addEventListener("click", () => { state.pattern = emptyPattern(); commitPattern(); });
-$("#presetName").addEventListener("input", e => { state.name = e.target.value.slice(0,40); persist(); });
+$("#presetName").addEventListener("input", e => { state.name = e.target.value.slice(0,40); engine.setName?.(state.name); persist(); });
 
 const presetList = await (await fetch("../presets/index.json")).json();
 $("#presetSel").innerHTML = `<option value="">Presets…</option>` + presetList.map(p=>`<option value="${p.file}">${p.name}</option>`).join("");
@@ -269,9 +274,18 @@ addEventListener("blur", () => { for (const m of typed.values()) keyOff(m); type
 const liveFaces = [...document.querySelectorAll(".face.live")];
 const liveMouths = liveFaces.map(f=>f.querySelector(".mouth")), liveSkins = liveFaces.map(f=>f.querySelector(".skin"));
 let restored = false;
-try { const s = localStorage.getItem(STORE); if (s){ applyPreset(JSON.parse(s)); restored = true; } } catch {}
+if (inPlugin){
+  // The host owns the state: load what the plugin holds, and follow host changes.
+  const showPlaying = () => { const b=$("#play"); b.textContent = engine.playing ? "Stop" : "Play"; b.setAttribute("aria-pressed", String(engine.playing)); };
+  engine.onHostParam = (id, v) => { state.v[id] = v; views.get(id)?.update(v); if (id==="amp.drive") liveSkins.forEach(s=>s.setAttribute("fill", skinFor(v))); };
+  const hs = await engine.hostState();
+  if (hs){ try { applyPreset(hs); restored = true; } catch {} showPlaying(); }
+  engine.onHostState = s => { try { applyPreset(s); showPlaying(); } catch {} };
+} else {
+  try { const s = localStorage.getItem(STORE); if (s){ applyPreset(JSON.parse(s)); restored = true; } } catch {}
+}
 if (!restored) await loadPresetFile("squelch.json");
-status(restored ? "Restored your last session. Press Play or use the keys." : "Press Play or use the keys.");
+status(restored && !inPlugin ? "Restored your last session. Press Play or use the keys." : "Press Play or use the keys.");
 
 /* ---------- frame loop: face, steps, scope, patterns ---------- */
 const cv=$("#scope"), g2=cv.getContext("2d"), buf=new Float32Array(2048), readout=$("#readout");

@@ -1,0 +1,70 @@
+// ACID ENGINEER plugin shell: wraps the core (core/engine.h) in a JUCE AudioProcessor.
+// Threads: the WebView talks to this class on the message thread; the core runs on
+// the audio thread. Commands go audio-ward through a lock-free FIFO; parameters go
+// through the APVTS atomics; telemetry comes back through atomics and FIFOs.
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
+#include <atomic>
+#include "engine.h"
+
+class AcidProcessor : public juce::AudioProcessor {
+public:
+    AcidProcessor();
+
+    void prepareToPlay(double sampleRate, int blockSize) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "ACID ENGINEER"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.1; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void*, int) override;
+
+    // ---- message thread, called by the editor ----
+    void handleUiMessage(const juce::var& message);
+    juce::var stateForUi() const;        // {name, params:{id:value}, pattern:[...], playing}
+    juce::var telemetryForUi();          // {fc, steps:[{i,acc}], scope:[...], params:{changed}}
+
+    juce::AudioProcessorValueTreeState apvts;
+
+private:
+    struct Command { int type, a, b, c, d, e; };
+    enum : int { kStep, kNoteOn, kNoteOff, kPlay, kStop };
+    void push(Command c);
+    void pushPattern();
+
+    static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout();
+
+    ae::Engine engine_;
+    std::array<std::atomic<float>*, ae::kParamCount> raw_{};   // null = not exposed to the host yet
+    std::array<float, ae::kParamCount> applied_{};             // audio thread: last value sent to the core
+    std::array<float, ae::kParamCount> shownInUi_{};           // message thread: last value the UI saw
+
+    juce::AbstractFifo cmdFifo_{256};
+    std::array<Command, 256> cmds_{};
+
+    juce::AbstractFifo stepFifo_{64};
+    std::array<int, 64> stepEvents_{};   // step index, +100 when accented
+    juce::AbstractFifo scopeFifo_{8192};
+    std::array<float, 8192> scopeData_{};
+    std::array<float, 2048> scopeView_{};  // message thread: most recent samples
+    std::atomic<float> cutoff_{420.f};
+    uint32_t lastStepCount_ = 0;
+
+    std::array<ae::Step, ae::kSteps> pattern_{};  // message thread copy, saved with the state
+    juce::String presetName_{"Untitled"};
+    bool playing_ = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AcidProcessor)
+};

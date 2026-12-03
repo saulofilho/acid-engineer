@@ -120,3 +120,5 @@ section.block{padding:54px 0 6px}
   .kbd{height:120px}
 }
 @media (prefers-reduced-motion:reduce){ .face{transition:none} }
+/* inside the plugin's WebView: no site navigation */
+.in-plugin header.top .nav, .in-plugin body > footer{display:none}
