@@ -1,103 +1,115 @@
-# ACID ENGINEER: plano
+# ACID ENGINEER: plan
 
-Sintetizador de estudo em dois formatos. **Nome: ACID ENGINEER** (em inglês; nenhum
-synth com esse nome encontrado em 2026-12-02). **Identidade visual (v0.4, escolhida):**
-"Fest patchwork": pôster de festival psicodélico, com mosaico de blocos de padrões
-onde cada padrão é um sinal (saw = zigue-zague, square = ameia, sine = ondas,
-ressonância = anéis, alto-falante = disco hipnótico, ruído = confete), cores chapadas
-fortes em contorno de tinta grosso, Archivo 900 condensada em caixas empilhadas, e no
-centro o nosso synth em cartum (gabinete rosa, cabos de patch, teclado) com a tela do
-rosto amarelo, cuja boca = curva real do lowpass. Proposta jogável em
-`docs/proposal-fest/index.html`; a direção anterior (acid chrome, v0.3) fica no mood board
-em `docs/moodboard/index.html`. O DSP de partida está em `../sintese-cpp`.
+A study synthesizer in two formats. **Name: ACID ENGINEER** (no synth with this
+name was found on 2026-12-02). **Visual identity (v0.4, chosen): "Fest patchwork"**:
+a psychedelic festival poster that plays. A patchwork of pattern tiles where every
+pattern is a signal (saw = zigzag, square = castle line, sine = waves, resonance =
+rings, speaker = hypnotic disc, noise = confetti), flat loud colour in thick ink
+lines, Archivo 900 condensed in stacked boxes, and at the centre our own cartoon
+synth (pink cabinet, patch cables, keyboard) whose screen shows the yellow face;
+the face's mouth is the real lowpass curve. The playable proposal is
+`docs/proposal-fest/index.html`; the earlier direction (acid chrome, v0.3) stays
+in `docs/moodboard/index.html`. The starting DSP lives in `../sintese-cpp`.
 
-Um sintetizador no estilo do Pigments (vários motores, dois filtros, modulação
-visual, sequenciador e efeitos), com visual próprio, que roda:
+A Pigments-style synth (several engines, two filters, visual modulation,
+sequencer and effects) with its own look, which runs:
 
-- **como plugin** (VST3/AU + standalone) dentro do Ableton;
-- **no navegador** (WebAssembly + Web Audio), publicável no GitHub Pages.
+- **as a plugin** (VST3/AU + standalone) inside Ableton;
+- **in the browser** (WebAssembly + Web Audio), published on GitHub Pages.
 
-O objetivo é aprender. Cada fase termina com algo tocável nos dois formatos,
-testado e explicado num README de estudo.
+The goal is to learn. Every phase ends with something playable, tested and
+explained in a study README. **The whole project is in English:** code, comments,
+docs, UI and site.
 
-## Arquitetura: um núcleo, duas cascas
+## Order: site first, logic later
+
+The site and the interface come first, because they are cheap to build, visible
+right away, and they fix the shape of everything else. The UI is written once,
+in plain HTML/JS, against a small **engine interface** (the bridge below). At
+first a stand-in engine made of Web Audio nodes sits behind that interface. Later
+the C++ core, compiled to WASM, replaces the stand-in without touching the UI,
+and the same UI is loaded into the JUCE plugin's WebView.
+
+## Architecture: one core, two shells
 
 ```
-            ┌──────────────── núcleo C++ (sem dependências) ────────────────┐
-            │  dsp/      motores, filtros, modulação, efeitos (já começou)  │
-            │  engine/   vozes, parâmetros, matriz, presets (JSON), MIDI    │
+            ┌──────────────── C++ core (no dependencies) ───────────────────┐
+            │  dsp/      engines, filters, modulation, effects (started)    │
+            │  engine/   voices, parameters, matrix, presets (JSON), MIDI   │
             └──────────────┬──────────────────────────────┬─────────────────┘
                            │                              │
-              casca PLUGIN (JUCE 8)            casca WEB (Emscripten)
+              PLUGIN shell (JUCE 8)              WEB shell (Emscripten)
               AudioProcessor ↔ engine          AudioWorklet ↔ engine.wasm
-              MIDI e tempo do host             Web MIDI + teclado na tela
-              arquivos: FileChooser            arquivos: arrastar e soltar
+              host MIDI and tempo              Web MIDI + on-screen keys
+              files: FileChooser               files: drag and drop
                            │                              │
-                           └──── UI ÚNICA em HTML/JS ─────┘
-                     (no plugin via WebView do JUCE 8; na web, a própria página)
+                           └──── ONE UI in HTML/JS ───────┘
+                     (in the plugin through JUCE 8's WebView; on the web, the page itself)
 ```
 
-### Decisões que fazem os dois formatos caberem num projeto só
+### Decisions that let both formats share one project
 
-1. **O núcleo não conhece JUCE nem o navegador.** Ele recebe blocos de áudio,
-   eventos MIDI e mudanças de parâmetro, e devolve áudio e dados para a interface.
-   Esse mesmo código compila nativo e para WASM.
-2. **Os parâmetros são definidos uma vez** (uma tabela em C++ com id, faixa,
-   padrão, unidade e curva). Dela saem os parâmetros automatizáveis do JUCE, o
-   formato dos presets e a interface web.
-3. **Uma interface só, em HTML/Canvas/WebGL.** No plugin, ela roda dentro da
-   WebView do JUCE 8. Na web, é a própria página. Não há duas interfaces para manter.
-4. **Uma ponte com o mesmo protocolo nos dois lados:**
-   - da interface para o núcleo: `setParam(id, valor)`, `noteOn/Off`, `loadWavetable(bytes)`;
-   - do núcleo para a interface, a ~60 Hz: valores de modulação, osciloscópio, espectro, passo do sequenciador.
-   No plugin, isso passa pelas funções nativas da WebView. Na web, passa pela
-   `MessagePort` do AudioWorklet.
-5. **Os presets são JSON idênticos,** então um patch feito no navegador abre no plugin e vice-versa.
-6. **Há testes de equivalência:** o mesmo MIDI é renderizado nativo e em WASM, e as
-   duas saídas são comparadas com tolerância. Resultados bit a bit iguais não são
-   garantidos, mas diferenças audíveis devem ser zero.
+1. **The core knows neither JUCE nor the browser.** It takes audio blocks, MIDI
+   events and parameter changes, and returns audio and data for the UI. The same
+   code compiles natively and to WASM.
+2. **Parameters are defined once** (a table with id, range, default, unit and
+   curve). It starts as a JSON file used by the site; later the C++ table is
+   generated from it (or checked against it). JUCE's automatable parameters, the
+   preset format and the web UI all come from that table.
+3. **One UI, in HTML/Canvas/WebGL.** In the plugin it runs inside JUCE 8's
+   WebView. On the web it is the page itself. There are never two UIs to maintain.
+4. **One bridge with the same protocol on both sides:**
+   - UI to engine: `setParam(id, value)`, `noteOn/Off`, `loadWavetable(bytes)`;
+   - engine to UI, at ~60 Hz: modulation values, scope, spectrum, sequencer step.
+   In the plugin this goes through the WebView's native functions. On the web it
+   goes through the AudioWorklet's `MessagePort` (or straight to the stand-in
+   engine in phase 0).
+5. **Presets are identical JSON,** so a patch made in the browser opens in the plugin and back.
+6. **Equivalence tests:** the same MIDI is rendered natively and in WASM, and the
+   two outputs are compared with a tolerance. Bit-identical output is not
+   guaranteed, but audible differences must be zero.
 
-### O que muda entre os formatos
+### What differs between the formats
 
-| Tema | Plugin | Web |
+| Topic | Plugin | Web |
 |---|---|---|
-| Tempo / sync | Tempo e posição do host | Relógio interno ou MIDI clock via Web MIDI |
-| CPU | SIMD nativo, 16+ vozes | WASM SIMD, alvo de 8 vozes, qualidade ajustável |
-| Arquivos | Disco, caminhos salvos no preset | Arrastar e soltar; dados embutidos no preset |
-| Latência | Buffer do host | Buffer de 128 amostras do AudioWorklet + `latencyHint` |
-| Áudio na interface | Thread de mensagem do JUCE | `postMessage` (sem SharedArrayBuffer, porque o GitHub Pages não define os headers COOP/COEP) |
-| Distribuição | `.vst3` / `.component` / app | GitHub Pages |
+| Tempo / sync | Host tempo and position | Internal clock or MIDI clock via Web MIDI |
+| CPU | Native SIMD, 16+ voices | WASM SIMD, target of 8 voices, adjustable quality |
+| Files | Disk, paths saved in the preset | Drag and drop; data embedded in the preset |
+| Latency | Host buffer | AudioWorklet's 128-sample buffer + `latencyHint` |
+| Audio data in the UI | JUCE message thread | `postMessage` (no SharedArrayBuffer, because GitHub Pages does not send the COOP/COEP headers) |
+| Distribution | `.vst3` / `.component` / app | GitHub Pages |
 
-## Fases
+## Phases
 
-Cada fase entrega **as duas cascas funcionando**. Primeiro o DSP é escrito e
-testado no núcleo; depois ele é ligado às cascas.
-
-| # | Fase | Entrega | Você aprende |
+| # | Phase | Delivers | You learn |
 |---|---|---|---|
-| 0 | **Esqueleto** | Monorepo com CMake. Plugin JUCE que abre no Ableton e passa no pluginval; página web com AudioWorklet + WASM. Os dois tocam uma senoide por MIDI. Build e testes num comando | Ciclo de vida de plugin, threads de áudio, Emscripten, AudioWorklet |
-| 1 | **Voz e ponte** | VA + ladder + ADSR, 16 vozes, roubo com fade, suavização. Tabela única de parâmetros. Interface HTML mínima nos dois formatos | Gerenciamento de vozes, smoothing, ponte interface ↔ áudio |
-| 2 | **Motores** | Dois slots + utility: wavetable (carregando `.wav` com mipmaps via FFT), sample, harmonic, granular, modal | Cada técnica de síntese; carregar arquivos fora da thread de áudio |
-| 3 | **Filtros** | Dois filtros em série/paralelo/morph; ladder, SVF, comb, formant e outros; oversampling nos não lineares | ZDF/TPT, saturação, oversampling |
-| 4 | **Modulação** | Três envelopes, três LFOs, functions desenháveis, random, combinadores, quatro macros; arrastar e soltar; anéis animados nos knobs | Taxa de controle vs. áudio, modulação por voz vs. global, telemetria para a interface |
-| 5 | **Sequenciador** | Sequenciador generativo (probabilidade, ratchet, modulação por passo) e arpejador | Sync com o host / relógio próprio, eventos MIDI |
-| 6 | **Efeitos** | Dois inserts + um send; reverb (FDN), delay, chorus, distorção, EQ, compressor | Reverb, delays modulados, dinâmica |
-| 7 | **Interface visual** | Wavetable em 3D (WebGL), osciloscópio e espectro, cores por fonte de modulação, redimensionável | WebGL, interface reativa sem travar o áudio |
-| 8 | **Presets e lançamento** | Navegador de presets com tags, ~50 presets, MPE, perfil de CPU, site no Pages com o synth tocável | Serialização, otimização, publicação |
+| 0 | **Site and UI shell** | GitHub Pages site in the Fest identity: a landing page and a `/play/` page with the full synth layout (every module, knobs, sequencer, face screen) in plain HTML/JS, no build step. The parameter table as JSON. A stand-in engine in Web Audio nodes behind the engine interface, so the page plays (saw/square, lowpass, envelope, drive, 16-step sequencer). JSON presets save and load. Works with mouse, keyboard and touch | UI architecture, parameter tables, Web Audio basics, accessible custom controls |
+| 1 | **Core skeleton** | Monorepo with CMake. The C++ core compiled to WASM replaces the stand-in inside an AudioWorklet, with the same UI. JUCE plugin that opens the same UI in its WebView, loads in Ableton and passes pluginval. Both play by MIDI. Build and tests in one command | Plugin lifecycle, audio threads, Emscripten, AudioWorklet, WebView bridge |
+| 2 | **Voice and bridge** | VA + ladder + ADSR, 16 voices, stealing with fades, smoothing; all of phase 0's controls now drive the core | Voice management, smoothing, UI ↔ audio bridge |
+| 3 | **Engines** | Two slots + utility: wavetable (loading `.wav` with FFT mipmaps), sample, harmonic, granular, modal | Each synthesis technique; loading files off the audio thread |
+| 4 | **Filters** | Two filters in series/parallel/morph; ladder, SVF, comb, formant and more; oversampling for the non-linear ones | ZDF/TPT, saturation, oversampling |
+| 5 | **Modulation** | Three envelopes, three LFOs, drawable functions, random, combinators, four macros; drag and drop; animated rings on knobs | Control rate vs audio rate, per-voice vs global modulation, telemetry to the UI |
+| 6 | **Sequencer** | Generative sequencer (probability, ratchet, per-step modulation) and arpeggiator | Host sync / own clock, MIDI events |
+| 7 | **Effects** | Two inserts + one send; reverb (FDN), delay, chorus, distortion, EQ, compressor | Reverb, modulated delays, dynamics |
+| 8 | **Visuals** | 3D wavetable view (WebGL), scope and spectrum from the core, colours per modulation source, resizable window | WebGL, a reactive UI that never blocks audio |
+| 9 | **Presets and release** | Preset browser with tags, ~50 presets, MPE, CPU profile; the site's `/play/` runs the full WASM synth | Serialization, optimization, publishing |
 
-Da fase 2 em diante a ordem é flexível. A fase 4 (modulação) pode vir logo depois da 1.
+From phase 3 on the order is flexible. Phase 5 (modulation) can come right after phase 2.
 
-## Riscos conhecidos
+## Known risks
 
-- **WebView no plugin:** animação a 60 Hz dentro da WebView pode pesar. Plano B:
-  mandar menos dados ou desenhar os visualizadores pesados em JUCE nativo.
-- **CPU no navegador:** granular e aditiva são caros. Os parâmetros de qualidade
-  (número de grãos, parciais, oversampling) ficam expostos desde o começo.
-- **Licença do JUCE:** a licença gratuita cobre uso pessoal e estudo. Distribuir o
-  plugin publicamente exige revisar os termos da versão escolhida.
+- **WebView in the plugin:** 60 Hz animation inside the WebView may be heavy. Plan B:
+  send less data, or draw the heavy visualizers in native JUCE.
+- **Browser CPU:** granular and additive are expensive. Quality parameters
+  (grain count, partials, oversampling) are exposed from the start.
+- **Stand-in drift:** the phase 0 engine must not grow into a second synth. It
+  only covers what the UI needs to be playable; real features go into the core.
+- **JUCE licence:** the free licence covers personal use and study. Distributing
+  the plugin publicly needs a review of the terms of the chosen version.
 
-## Leitura de apoio
+## Further reading
 
-- Vadim Zavalishin, *The Art of VA Filter Design* (gratuito): filtros.
-- Will Pirkle, *Designing Software Synthesizer Plug-Ins in C++*: arquitetura.
-- Documentação do JUCE 8 (WebView UI) e da Web Audio API (AudioWorklet).
+- Vadim Zavalishin, *The Art of VA Filter Design* (free): filters.
+- Will Pirkle, *Designing Software Synthesizer Plug-Ins in C++*: architecture.
+- JUCE 8 documentation (WebView UI) and the Web Audio API (AudioWorklet).

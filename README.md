@@ -12,7 +12,7 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 Planning. Nothing is built yet.
 
-- [`PLAN.md`](PLAN.md): architecture and phases 0–8 (in Portuguese).
+- [`PLAN.md`](PLAN.md): architecture and phases 0–9 (site and UI first, then the C++ core).
 - [`docs/proposal-fest/`](docs/proposal-fest/index.html): the chosen direction, v0.4 (playable key art, pattern library, palette, type, face, spot objects, plugin/poster/mobile/sticker mock-ups).
 - [`docs/moodboard/`](docs/moodboard/index.html): the earlier acid-chrome mood board, v0.3, kept for reference.
 
