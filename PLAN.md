@@ -1,10 +1,12 @@
 # ACID ENGINEER: plano
 
 Sintetizador de estudo em dois formatos. **Nome: ACID ENGINEER** (em inglês; nenhum
-synth com esse nome encontrado em 2026-12-02). **Identidade visual (v0.2):** acid
+synth com esse nome encontrado em 2026-12-02). **Identidade visual (v0.3):** acid
 liquid chrome (ouro, prata e cobre sobre névoa violeta com granulação), serifa macia
-dos anos 70 em metal, glitch nos acentos e smiley próprio de ouro líquido (olhos em
-pílula de tubo cromado, boca = curva real do lowpass). Mood board
+dos anos 70 em metal, glitch nos acentos e smiley ácido desenhado à mão em marcador
+amarelo (#ECE53A): contorno torto que derrete com o drive, olhos em traços longos,
+boca = curva real do lowpass; cada rosto é gerado por seed, e os campos de rostos
+sobre preto granulado viram pôster e textura. Mood board
 em `docs/moodboard/index.html`. O DSP de partida está em `../sintese-cpp`.
 
 Um sintetizador no estilo do Pigments (vários motores, dois filtros, modulação

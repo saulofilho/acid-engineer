@@ -6,7 +6,7 @@ It will run in two formats from one C++ core:
 - **Plugin:** VST3 / AU / standalone (JUCE), for use in a DAW.
 - **Web:** the same core compiled to WebAssembly, running in an AudioWorklet in the browser.
 
-Identity: acid liquid chrome (gold, silver, copper on a violet-black haze with grain), a 1970s soft serif poured in metal, glitch on every accent, and our own gold smiley, whose mouth is the real lowpass filter curve.
+Identity: acid liquid chrome (gold, silver, copper on a violet-black haze with grain), a 1970s soft serif poured in metal, glitch on every accent, and our own hand-drawn acid smiley in yellow marker (generated from seeds, melting with drive), whose mouth is the real lowpass filter curve.
 
 ## Status
 

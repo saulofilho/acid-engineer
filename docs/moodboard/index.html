@@ -13,7 +13,7 @@
   --chrome:#DCE2F7; --chrome-d:#3A4170; --gold:#F2A516; --gold-l:#FFD66B; --copper:#D9825B;
   --thermal:#FF3B1F; --acid:#B6FF3B; --drip:#E0187A; --lilac:#E8C8F7; --mint:#8FE3D0;
   --text:#E9E6FF; --muted:#9A97C9;
-  --magenta:#FF2E9A; --cyan:#19E3F0;
+  --magenta:#FF2E9A; --cyan:#19E3F0; --smile-y:#ECE53A;
   --chrome-text:linear-gradient(180deg,#fff 0%,#dfe5fb 20%,#8d97d8 38%,#141734 49%,#3b4386 55%,#c9d0f2 70%,#fff 82%,#7d86c4 100%);
   --chrome-edge:linear-gradient(135deg,#fff,#8d97d8 25%,#1c2046 45%,#dfe5fb 60%,#4b55a0 80%,#fff);
   --gold-edge:linear-gradient(180deg,#fff3c4,#FFD66B 25%,#a15f05 48%,#F2A516 60%,#fff0b0 80%,#c27a0a);
@@ -22,7 +22,8 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--void);color:var(--text);font:17px/1.6 "Space Grotesk",system-ui,sans-serif;overflow-x:hidden}
+html{overflow-x:clip}
+body{margin:0;background:var(--void);color:var(--text);font:17px/1.6 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
 /* film grain over everything */
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;opacity:.16;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
@@ -70,6 +71,7 @@ header{position:relative;z-index:1;padding:40px 0 0;display:grid;grid-template-c
 .face{display:block;width:100%;height:auto;overflow:visible}
 .face .eye{transform-box:fill-box;transform-origin:center;transition:transform .06s}
 .face.blink .eye{transform:scaleY(.15)}
+.facewrap .face{filter:drop-shadow(0 0 10px rgba(236,229,58,.25))}
 .facewrap.hit .face{filter:drop-shadow(6px 0 0 var(--magenta)) drop-shadow(-6px 0 0 var(--cyan));animation:slice .14s steps(2) 1}
 @keyframes slice{0%{clip-path:inset(0 0 62% 0);transform:translateX(10px)}50%{clip-path:inset(40% 0 20% 0);transform:translateX(-12px)}100%{clip-path:inset(0);transform:none}}
 .glitched .face{filter:drop-shadow(5px 0 0 var(--magenta)) drop-shadow(-5px 0 0 var(--cyan))}
@@ -155,6 +157,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .lgB svg.heat{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
 .lgC{background:linear-gradient(160deg,#2b1f8f,#4B2BD6 50%,#1B1446)}
 .lgC svg{width:260px;height:260px}
+.lgD{background:#0b0b0a;border:10px solid var(--smile-y)}
+.lgD svg{position:absolute;inset:0;width:100%;height:100%}
+.lgD .lbl{position:relative;background:var(--smile-y);color:#0b0b0a;font:700 22px "Space Mono",monospace;letter-spacing:.06em;padding:6px 14px;transform:rotate(-4deg)}
+.poster{position:relative;height:clamp(240px,38vw,380px);border:12px solid var(--smile-y);border-radius:4px;overflow:hidden;margin:0 0 28px;background:#0b0b0a}
+.poster svg{position:absolute;inset:0;width:100%;height:100%}
 
 /* ---------- smiley states ---------- */
 .states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
@@ -253,6 +260,19 @@ footer{margin-top:90px;padding-top:24px;border-top:1px solid rgba(220,226,247,.1
       <feGaussianBlur stdDeviation="3" result="g"/>
       <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <!-- wobble: a little displacement so vector strokes read as hand-drawn marker -->
+    <filter id="wobble" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="3" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- grunge: dust specks and paper blotches over black -->
+    <filter id="grunge" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="1" seed="9" result="fine"/>
+      <feColorMatrix in="fine" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  7 0 0 0 -4.9" result="dust"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="2" result="big"/>
+      <feColorMatrix in="big" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .22 0 0 0 -.06" result="paper"/>
+      <feMerge><feMergeNode in="paper"/><feMergeNode in="dust"/></feMerge>
+    </filter>
     <symbol id="spark" viewBox="-20 -20 40 40" overflow="visible">
       <path d="M0 -20 C1.6 -4 4 -1.6 20 0 C4 1.6 1.6 4 0 20 C-1.6 4 -4 1.6 -20 0 C-4 -1.6 -1.6 -4 0 -20Z" fill="#fff" filter="url(#glow)"/>
     </symbol>
@@ -264,13 +284,13 @@ footer{margin-top:90px;padding-top:24px;border-top:1px solid rgba(220,226,247,.1
 
 <header>
   <div>
-    <div class="mono">Mood board · v0.2 · acid chrome · study synth (plugin + web)</div>
+    <div class="mono">Mood board · v0.3 · acid chrome + acid smiles · study synth (plugin + web)</div>
     <h1 class="logo" id="logo" aria-label="ACID ENGINEER">
       <span class="chrome" aria-hidden="true">ACID</span><span class="chrome" aria-hidden="true">ENGINEER</span>
       <span class="glitch m" aria-hidden="true"><span>ACID</span><span>ENGINEER</span></span>
       <span class="glitch c" aria-hidden="true"><span>ACID</span><span>ENGINEER</span></span>
     </h1>
-    <p class="pitch">A synth you build to understand. <b>Liquid chrome</b>, <b>acid squelch</b>, a <b>1970s soft serif</b> poured in metal, <b>glitch</b> on every accent, and a gold smiley whose <b>mouth is a real filter curve</b>.</p>
+    <p class="pitch">A synth you build to understand. <b>Liquid chrome</b>, <b>acid squelch</b>, a <b>1970s soft serif</b> poured in metal, <b>glitch</b> on every accent, and a hand-drawn acid smiley whose <b>mouth is a real filter curve</b>.</p>
   </div>
   <div class="stage">
     <div class="facewrap" id="heroWrap"></div>
@@ -347,13 +367,18 @@ footer{margin-top:90px;padding-top:24px;border-top:1px solid rgba(220,226,247,.1
   </div>
   <div>
     <div class="lg lgC" id="badge"></div>
-    <div class="mono">C · Gold smile seal — chrome ring, filter-curve grin</div>
+    <div class="mono">C · Smile seal — chrome ring, yellow marker face</div>
+  </div>
+  <div>
+    <div class="lg lgD" id="logoD"></div>
+    <div class="mono">D · Smile field poster — warped faces on grunge black, yellow border</div>
   </div>
 </div>
 
 <h2><span class="n">05</span><span class="chrome">The smiley</span></h2>
-<div class="mono">Our own face · gold liquid metal · chrome tube features</div>
-<p class="lead">A gold disc of liquid metal. Two tall <b>chrome tube</b> pill eyes, slightly out of line like two meters. The mouth is a chrome tube bent into the <b>lowpass response</b>, mirrored: the passband is the lips, the roll-off lifts the corners and the resonance peak digs a dimple. Drive makes it drip magenta.</p>
+<div class="mono">Our own faces · yellow marker line on black · warped, melting, never the same twice</div>
+<div class="poster" id="poster"></div>
+<p class="lead">Hand-drawn acid smileys in <b>yellow marker</b>: a wobbly outline, two long vertical strokes for eyes, a "U" mouth with a small tick at each end. Each face is generated from a seed, so the field never repeats. The live face's mouth is still the <b>lowpass response</b>, mirrored: the passband is the lips, the roll-off lifts the corners and the resonance peak digs a dimple. Drive makes the face droop and run.</p>
 <div class="states" id="states"></div>
 
 <h2><span class="n">06</span><span class="chrome">Materials &amp; textures</span></h2>
@@ -367,6 +392,7 @@ footer{margin-top:90px;padding-top:24px;border-top:1px solid rgba(220,226,247,.1
   <div><div class="tx t-copper"></div><div class="mono">Copper tube</div></div>
   <div><div class="tx" style="background:#05040A" id="sparkTile"></div><div class="mono">Glints</div></div>
   <div><div class="tx t-track"></div><div class="mono">Tracking error</div></div>
+  <div><div class="tx" id="fieldTile" style="background:#0b0b0a"></div><div class="mono">Smile field + grunge</div></div>
 </div>
 
 <h2><span class="n">07</span><span class="chrome">Words</span></h2>
@@ -393,14 +419,14 @@ footer{margin-top:90px;padding-top:24px;border-top:1px solid rgba(220,226,247,.1
     <ul>
       <li>Don't trace or recreate the reference illustrations; we borrow the material language only.</li>
       <li>No brand marks: no swooshes or logos like the ones in the reference.</li>
-      <li>No classic smiley artwork; only our pill-eyed, filter-mouthed face.</li>
+      <li>Do not copy the ACID SMILE posters or any classic smiley artwork; our faces are generated from seeds, drawn in their spirit only.</li>
       <li>No Roland or TB-303 names or panel layout; say "acid line". Nothing from Arturia's look.</li>
       <li>No glitch over text people need to read while playing.</li>
     </ul>
   </div>
 </div>
 
-<footer class="mono">ACID ENGINEER · mood board v0.2 · reference: acid-graphic chrome illustration (Behance) · all artwork original · sound: Web Audio sketch, not the final engine</footer>
+<footer class="mono">ACID ENGINEER · mood board v0.3 · references: acid-graphic chrome illustration and ACID SMILE posters (Behance) · all artwork original · sound: Web Audio sketch, not the final engine</footer>
 </main>
 
 <script>
@@ -471,66 +497,122 @@ function lpDb(f, fc, qDb, fs=48000){
   const nr=b0+b1*c1+b2*c2, ni=-(b1*s1+b2*s2), dr=a0+a1*c1+a2*c2, di=-(a1*s1+a2*s2);
   return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));
 }
-function mouthPath(fc, qDb){
+// Mouth = the lowpass response, mirrored: passband = lips, roll-off lifts the corners,
+// resonance peak = dimple. Drawn as the hand-drawn "U" with a small tick at each end.
+function mouthPts(fc, qDb){
   const pts=[];
   for (let i=0;i<=56;i++){
-    const u = i/56*2-1, x = 100+u*46;
+    const u = i/56*2-1, x = 100+u*44;
     const f = 35*Math.pow(16000/35, Math.abs(u));
     const db = Math.max(-40, Math.min(26, lpDb(f, fc, qDb)));
-    // passband = lips, roll-off lifts the corners, resonance peak = dimple; base curve keeps it a smile
-    pts.push([x, 134 + 0.45*db - 8*u*u]);
+    pts.push([x, 136 + 0.5*db - 10*u*u]);
   }
-  return "M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L");
+  return pts;
 }
-function dripPath(m){
-  const drips=[[66,0.6],[86,1],[108,0.4],[128,0.85],[143,0.3]];
-  let d="";
-  for (const [x,k] of drips){
-    const y0 = 100+Math.sqrt(Math.max(0,84*84-(x-100)*(x-100)))-10;
-    const len = 2 + m*k*62, w = 5+k*4;
-    d += `M${x-w} ${y0} Q${x-w} ${y0+len} ${x} ${y0+len+w*.7} Q${x+w} ${y0+len} ${x+w} ${y0} Z `;
+function mouthD(fc, qDb){
+  const pts = mouthPts(fc, qDb);
+  let d = "M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L");
+  const tick = (a,b)=>{ // short bar across the line at its end
+    const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1, nx=-dy/L*8, ny=dx/L*8;
+    return ` M${(a[0]-nx).toFixed(1)} ${(a[1]-ny).toFixed(1)} L${(a[0]+nx).toFixed(1)} ${(a[1]+ny).toFixed(1)}`;
+  };
+  return d + tick(pts[0],pts[3]) + tick(pts[pts.length-1],pts[pts.length-4]);
+}
+
+// Seeded random, so every face is hand-drawn-different but repeatable.
+function rng32(seed){
+  let a = seed>>>0 || 1;
+  return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+}
+function closedSpline(pts){ // Catmull-Rom through the points, as cubic Béziers
+  const n=pts.length, f=v=>v.toFixed(1);
+  let d=`M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i=0;i<n;i++){
+    const p0=pts[(i-1+n)%n], p1=pts[i], p2=pts[(i+1)%n], p3=pts[(i+2)%n];
+    d+=` C${f(p1[0]+(p2[0]-p0[0])/6)} ${f(p1[1]+(p2[1]-p0[1])/6)} ${f(p2[0]-(p3[0]-p1[0])/6)} ${f(p2[1]-(p3[1]-p1[1])/6)} ${f(p2[0])} ${f(p2[1])}`;
   }
-  return d;
+  return d+"Z";
+}
+function faceShape(seed){
+  const r = rng32(seed);
+  return { rx:76+r()*12, ry:80+r()*14,
+    h:[[2,.03+r()*.06,r()*6.28],[3,.02+r()*.045,r()*6.28],[5,.006+r()*.016,r()*6.28]],
+    mp:r()*6.28, lean:(r()-.5)*10, bend:(r()-.5)*12, eyeL:44+r()*16, eyeDy:(r()-.5)*10 };
+}
+// Wobbly closed outline; melt pulls the bottom down into droopy lobes.
+function outlinePath(s, melt){
+  const pts=[];
+  for (let i=0;i<48;i++){
+    const th=i/48*Math.PI*2;
+    let k=1; for (const [m,a,ph] of s.h) k+=a*Math.sin(m*th+ph);
+    const x=100+s.rx*k*Math.cos(th), sn=Math.sin(th);
+    let y=100+s.ry*k*sn;
+    if (sn>0) y += melt*44*sn*sn*sn*(1+.55*Math.sin(3*th+s.mp));
+    pts.push([x,y]);
+  }
+  return closedSpline(pts);
+}
+function eyePaths(s){ // long vertical strokes, slightly bent and leaning
+  const e=(x,dy)=>{ const y0=44+dy, y1=y0+s.eyeL; return `M${x} ${y0.toFixed(1)} Q${(x+s.bend).toFixed(1)} ${((y0+y1)/2).toFixed(1)} ${(x+s.lean).toFixed(1)} ${y1.toFixed(1)}`; };
+  return [e(78, s.eyeDy), e(122, -s.eyeDy)];
 }
 function glints(list){ return list.map(([x,y,s,dl])=>`<use href="#spark" class="glint" x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" style="animation-delay:${dl}s"/>`).join(""); }
-function smileySVG({fc=320,q=16,melt=0.3,id="",sparks=true}={}){
-  return `<svg class="face" viewBox="0 0 200 240" role="img" aria-label="Acid Engineer smiley"${id?` id="${id}"`:""}>
-    <path class="drips" d="${dripPath(melt)}" fill="url(#dripGrad)" filter="url(#tube)"/>
-    <circle cx="100" cy="100" r="88" fill="#1c0e00"/>
-    <g clip-path="url(#faceClip)">
-      <g filter="url(#liquid)"><rect x="0" y="0" width="200" height="200" fill="url(#goldBands)"/></g>
-      <circle cx="100" cy="100" r="84" fill="url(#sphereShade)"/>
-    </g>
-    <circle cx="100" cy="100" r="85" fill="none" stroke="url(#chromeStroke)" stroke-width="5" filter="url(#tube)"/>
-    <g filter="url(#tube)">
-      <rect class="eye" x="62" y="54" width="21" height="40" rx="10.5" fill="none" stroke="url(#chromeStroke)" stroke-width="7"/>
-      <rect class="eye" x="116" y="49" width="21" height="44" rx="10.5" fill="none" stroke="url(#chromeStroke)" stroke-width="7"/>
-      <path class="mouth" d="${mouthPath(fc,q)}" fill="none" stroke="#c4cbe8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    ${sparks ? glints([[44,40,26,0],[168,64,18,.9],[150,170,22,1.7]]) : ""}
+function faceGroup({fc=320,q=16,melt=0.3,seed=7}={}){
+  const s=faceShape(seed), [e1,e2]=eyePaths(s);
+  return `<path class="outline" d="${outlinePath(s,melt)}"/><path class="eye" d="${e1}"/><path class="eye" d="${e2}"/><path class="mouth" d="${mouthD(fc,q)}"/>`;
+}
+function smileySVG({fc=320,q=16,melt=0.3,id="",sparks=true,seed=7,sw=6.5}={}){
+  return `<svg class="face" viewBox="-6 -6 212 260" role="img" aria-label="Acid Engineer smiley"${id?` id="${id}"`:""}>
+    <g fill="none" stroke="var(--smile-y)" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" filter="url(#wobble)">${faceGroup({fc,q,melt,seed})}</g>
+    ${sparks ? glints([[26,30,24,0],[184,58,16,.9],[176,176,20,1.7]]) : ""}
+  </svg>`;
+}
+// A packed, warped field of faces on grunge black paper (the poster texture).
+function smileField(W, H, cell, seed){
+  const r=rng32(seed); let out=""; let row=0;
+  for (let y=-cell*.25; y<H+cell*.4; y+=cell*.84, row++){
+    for (let x=-cell*.3+(row%2?cell*.5:0); x<W+cell*.4; x+=cell*.96){
+      const sc=cell/205*(.92+r()*.22), rot=(r()-.5)*80, jx=(r()-.5)*cell*.14, jy=(r()-.5)*cell*.14;
+      out+=`<g transform="translate(${(x+jx).toFixed(1)} ${(y+jy).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)}) translate(-100 -108)">${faceGroup({fc:140+r()*1200,q:r()*22,melt:r()*.7,seed:1+Math.floor(r()*1e6)})}</g>`;
+    }
+  }
+  return out;
+}
+function posterSVG(W, H, cell, seed, extra=""){
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="${W}" height="${H}" fill="#0b0b0a"/>
+    <rect width="${W}" height="${H}" filter="url(#grunge)"/>
+    <g fill="none" stroke="var(--smile-y)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#wobble)">${smileField(W,H,cell,seed)}</g>
+    <path d="M${W*.31} 0 L${W*.29} ${H}" stroke="rgba(255,255,255,.13)" stroke-width="1.5"/>
+    ${extra}
   </svg>`;
 }
 const heroWrap = $("#heroWrap");
-heroWrap.innerHTML = smileySVG({id:"hero"});
-const hero = $("#hero"), heroMouth = hero.querySelector(".mouth"), heroDrips = hero.querySelector(".drips");
+const HERO_SEED = 7;
+heroWrap.innerHTML = smileySVG({id:"hero", seed:HERO_SEED, sw:6});
+const hero = $("#hero"), heroMouth = hero.querySelector(".mouth"), heroOutline = hero.querySelector(".outline"), heroShape = faceShape(HERO_SEED);
+function setMelt(){ heroOutline.setAttribute("d", outlinePath(heroShape, P.drive.v)); }
 
 $("#states").innerHTML = [
-  ["Idle","Cutoff open, no resonance: a calm, flat smile.",{fc:900,q:1,melt:0,sparks:false}],
-  ["Grin","Resonance up: the peak digs dimples.",{fc:420,q:22,melt:0.1}],
-  ["Glitch","Accent hit: RGB split and a sliced frame.",{fc:600,q:14,melt:0.2},"glitched"],
-  ["Melt","Drive up: magenta drips off the bottom.",{fc:300,q:12,melt:1}],
+  ["Idle","Cutoff open, no resonance: a calm, flat smile.",{fc:900,q:1,melt:0,sparks:false,seed:21}],
+  ["Grin","Resonance up: the peak digs dimples.",{fc:420,q:22,melt:0.1,seed:7}],
+  ["Glitch","Accent hit: RGB split and a sliced frame.",{fc:600,q:14,melt:0.25,seed:88},"glitched"],
+  ["Melt","Drive up: the face droops and runs.",{fc:300,q:12,melt:1,seed:5}],
 ].map(([t,d,o,cls])=>`<div class="card state ${cls||""}"><div class="facewrap" style="width:min(170px,100%);margin:0 auto">${smileySVG(o)}</div><b>${t}</b><p>${d}</p></div>`).join("");
 
-$("#badge").innerHTML = `<svg viewBox="0 0 260 260" aria-label="Gold smile seal logo">
+$("#badge").innerHTML = `<svg viewBox="0 0 260 260" aria-label="Smile seal logo">
   <defs><path id="ring" d="M130 130 m-100 0 a100 100 0 1 1 200 0 a100 100 0 1 1 -200 0"/></defs>
-  <circle cx="130" cy="130" r="124" fill="#07060f"/>
+  <circle cx="130" cy="130" r="124" fill="#0b0b0a"/>
   <circle cx="130" cy="130" r="122" fill="none" stroke="url(#chromeStroke)" stroke-width="6" filter="url(#tube)"/>
-  <circle cx="130" cy="130" r="112" fill="none" stroke="#D9825B" stroke-width="3" filter="url(#tube)"/>
-  <text font-family="Space Mono" font-weight="700" font-size="15" letter-spacing="3.6" fill="#DCE2F7">
+  <circle cx="130" cy="130" r="112" fill="none" stroke="var(--smile-y)" stroke-width="2.5"/>
+  <text font-family="Space Mono" font-weight="700" font-size="15" letter-spacing="3.6" fill="var(--smile-y)">
     <textPath href="#ring">ACID ENGINEER · ACID ENGINEER · ACID ENGINEER ·</textPath></text>
-  <g transform="translate(62 56) scale(.68)">${smileySVG({fc:450,q:20,melt:0.35,sparks:false}).replace(/<\/?svg[^>]*>/g,"")}</g>
+  <g transform="translate(130 128) scale(.64) translate(-100 -108)" fill="none" stroke="var(--smile-y)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#wobble)">${faceGroup({fc:450,q:20,melt:0.35,seed:7})}</g>
   ${glints([[200,52,26,0],[52,206,18,1.2]])}
 </svg>`;
+$("#logoD").innerHTML = posterSVG(320, 300, 112, 404, "") + `<div class="lbl">ACID ENGINEER</div>`;
+$("#fieldTile").innerHTML = posterSVG(200, 150, 78, 77);
+$("#poster").innerHTML = posterSVG(1000, 380, 150, 2026);
 
 $("#logoA").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${glints([[78,92,30,0],[250,186,22,1.1],[214,70,16,.5]])}</svg>`);
 $("#sparkTile").innerHTML = `<svg viewBox="0 0 200 150" aria-hidden="true">${glints([[40,40,30,0],[120,30,16,.6],[160,100,26,1.2],[70,110,18,1.8],[100,75,10,.3]])}</svg>`;
@@ -538,7 +620,7 @@ $("#sparkTile").innerHTML = `<svg viewBox="0 0 200 150" aria-hidden="true">${gli
 const palette = [
   ["Void","#05040A","background"],["Nebula","#1B1446","haze · cards"],["Electric violet","#4B2BD6","plates · glow"],
   ["Signal blue","#6F78FF","text · links"],["Chrome","#DCE2F7","material · knobs"],["Chrome shadow","#3A4170","chrome bands"],
-  ["Gold","#F2A516","the face · play"],["Copper","#D9825B","tubes · slides"],["Thermal red","#FF3B1F","hits · heat"],
+  ["Smile yellow","#ECE53A","every smiley · poster border"],["Gold","#F2A516","play · knobs"],["Copper","#D9825B","tubes · slides"],["Thermal red","#FF3B1F","hits · heat"],
   ["Acid","#B6FF3B","thermal highlight"],["Drip magenta","#E0187A","melt · warnings"],["Lilac","#E8C8F7","the lilac room"],["Mint","#8FE3D0","lilac blotches"],
 ];
 $("#palette").innerHTML = palette.map(([n,h,r])=>`<div class="sw" style="--c:${h}"><i></i><div><b>${n}</b><span class="mono">${h} · ${r}</span></div></div>`).join("");
@@ -591,7 +673,7 @@ function initAudio(){
   osc.start();
 }
 function onParam(k){
-  if (k==="drive") { heroDrips.setAttribute("d", dripPath(P.drive.v)); if (shaper) shaper.curve=driveCurve(P.drive.v); }
+  if (k==="drive") { setMelt(); if (shaper) shaper.curve=driveCurve(P.drive.v); }
   if (k==="res" && filt) filt.Q.setTargetAtTime(P.res.v, ctx.currentTime, 0.01);
 }
 function scheduleStep(i, t){
@@ -655,7 +737,7 @@ document.addEventListener("keydown", e=>{
 });
 
 /* ---------------- frame loop: smile + scope ---------------- */
-heroDrips.setAttribute("d", dripPath(P.drive.v));
+setMelt();
 const cv=$("#scope"), g2=cv.getContext("2d"), buf=new Float32Array(2048), readout=$("#readout");
 function currentCutoff(now){
   if (!playing || envState.t0<0) return P.cutoff.v;
@@ -672,7 +754,7 @@ function frame(){
   }
   if (!playing) envState.base = P.cutoff.v;
   const fc = currentCutoff(now);
-  heroMouth.setAttribute("d", mouthPath(fc, P.res.v));
+  heroMouth.setAttribute("d", mouthD(fc, P.res.v));
   readout.textContent = Math.round(fc)+" Hz";
 
   const W=cv.width,H=cv.height;
