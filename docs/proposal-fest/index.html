@@ -9,12 +9,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#16181F; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
+  --ink:#16181F; --graphite:#2A2C33; --chalk:#E9EBF0; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
   --blue:#7CB9E8; --pink:#E87CB9; --green:#7CE8AB; --orange:#E8AB7C; --sky:#7CDDE8; --violet-text:#5E35A8;
 }
 *{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--graphite);color:var(--chalk);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 .mono{font-family:"Space Mono",monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
@@ -89,6 +89,8 @@ footer{margin-top:60px;padding:22px 0 40px;border-top:5px solid var(--ink)}
   .f-phone{max-width:340px}
 }
 @media (prefers-reduced-motion:reduce){.face{transition:none}}
+/* graphite page: light panels keep ink text */
+.deck,.card,.sw,.spec,.btn,header,.mock{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -299,123 +301,79 @@ function synthArt(){
 }
 
 /* ---------------- patterns: each one is a signal ---------------- */
-const PAT = {
-  saw(w,h,p){ const a=p*.42, dy=p*.8; let d="";
-    for (let y=a+p*.15; y<h+a; y+=dy){ d+=`M${f1(-p)} ${f1(y)}`; for (let x=-p; x<w+p; x+=p) d+=`L${f1(x+p)} ${f1(y-a)}L${f1(x+p)} ${f1(y)}`; }
-    return {g:`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${f1(p*.15)}" stroke-linejoin="miter" stroke-miterlimit="10"/>`, anim:{type:"flow",axis:"x",period:p}}; },
-  sq(w,h,p){ const a=p*.36, dy=p*.72; let d="";
-    for (let y=a+p*.15; y<h+a; y+=dy){ d+=`M${f1(-p)} ${f1(y)}`; for (let x=-p; x<w+p; x+=p) d+=`L${f1(x)} ${f1(y-a)}L${f1(x+p/2)} ${f1(y-a)}L${f1(x+p/2)} ${f1(y)}L${f1(x+p)} ${f1(y)}`; }
-    return {g:`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${f1(p*.13)}" stroke-linejoin="miter"/>`, anim:{type:"flow",axis:"x",period:p}}; },
-  sine(w,h,p){ const a=p*.24, dy=p*.52; let d="";
-    for (let y=dy*.5; y<h+dy; y+=dy){ d+=`M${f1(-p)} ${f1(y)}Q${f1(-p+p/4)} ${f1(y-2*a)} ${f1(-p+p/2)} ${f1(y)}`; for (let x=-p+p/2; x<w+p; x+=p/2) d+=`T${f1(x+p/2)} ${f1(y)}`; }
-    return {g:`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${f1(p*.17)}"/>`, anim:{type:"flow",axis:"x",period:p}}; },
-  tri(w,h,p){ const a=p*.32, dy=p*.44; let d="";
-    for (let y=-dy; y<h+dy*2; y+=dy){ d+=`M${f1(-p)} ${f1(y)}`; for (let x=-p; x<w+p; x+=p) d+=`L${f1(x+p/2)} ${f1(y-a)}L${f1(x+p)} ${f1(y)}`; }
-    return {g:`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${f1(p*.2)}" stroke-linejoin="miter" stroke-miterlimit="10"/>`, anim:{type:"flow",axis:"y",period:dy}}; },
-  stripes(w,h,p){ let d=""; for (let x=-h-p; x<w+p; x+=p) d+=`M${f1(x)} -6L${f1(x+h+12)} ${f1(h+6)}`;
-    return {g:`<path d="${d}" stroke="var(--fg)" stroke-width="${f1(p*.42)}"/>`, anim:{type:"flow",axis:"x",period:p}}; },
-  check(w,h,p){ const s=p/2; let d="";
-    for (let i=0, x=-p; x<w+p; x+=s, i++) for (let j=0, y=0; y<h; y+=s, j++) if ((i+j)%2===0) d+=`M${f1(x)} ${f1(y)}h${f1(s)}v${f1(s)}h${f1(-s)}z`;
-    return {g:`<path d="${d}" fill="var(--fg)"/>`, anim:{type:"flow",axis:"x",period:p}}; },
-  rings(w,h,p,r){ const cx=r()<.5?0:w, cy=h, s=p*.5; let out="", k=0;
-    for (let rr=Math.hypot(w,h)+p; rr>0; rr-=s, k++) out+=`<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(rr)}" fill="${k%2?"var(--bg)":(k%4===0?"var(--fg)":"var(--t3)")}"/>`;
-    return {g:out, anim:{type:"pulse",cx,cy}}; },
-  spiral(w,h,p,r){ const cx=w/2, cy=h/2, R=Math.hypot(w,h)/2+2, N=10, tw=2.4; let d="";
-    for (let k=0;k<N;k++){ const a0=k*2*Math.PI/N, a1=a0+Math.PI/N, pts=[];
-      for (let i=0;i<=20;i++){ const t=i/20; pts.push([cx+t*R*Math.cos(a0+t*tw), cy+t*R*Math.sin(a0+t*tw)]); }
-      for (let i=20;i>=0;i--){ const t=i/20; pts.push([cx+t*R*Math.cos(a1+t*tw), cy+t*R*Math.sin(a1+t*tw)]); }
-      d+="M"+pts.map(q=>f1(q[0])+" "+f1(q[1])).join("L")+"Z"; }
-    return {g:`<path d="${d}" fill="var(--fg)"/><circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(Math.min(w,h)*.09)}" fill="var(--t3)" stroke="${INK}" stroke-width="4"/>`, anim:{type:"spin",cx,cy,speed:(r()<.5?-1:1)*36}}; },
-  rays(w,h,p,r){ const cx=w*(.3+r()*.4), cy=h*(.3+r()*.4), R=Math.hypot(w,h), N=18; let d="";
-    for (let k=0;k<N;k+=2){ const a0=k*2*Math.PI/N, a1=(k+1)*2*Math.PI/N; d+=`M${f1(cx)} ${f1(cy)}L${f1(cx+R*Math.cos(a0))} ${f1(cy+R*Math.sin(a0))}L${f1(cx+R*Math.cos(a1))} ${f1(cy+R*Math.sin(a1))}Z`; }
-    return {g:`<path d="${d}" fill="var(--fg)"/>`, anim:{type:"spin",cx,cy,speed:(r()<.5?-1:1)*8}}; },
-  confetti(w,h,p,r){ let out=""; const n=Math.round(w*h/(p*p)*1.3)+3;
-    for (let i=0;i<n;i++){ const x=r()*w, y=r()*h, rot=f1(r()*360), c=r()<.55?"var(--fg)":"var(--t3)", k=r(), s=p*.3; let sh;
-      if (k<.4) sh=`<path d="M${f1(-s)} 0q${f1(s/2)} ${f1(-s*.7)} ${f1(s)} 0t${f1(s)} 0" fill="none" stroke="${c}" stroke-width="${f1(p*.1)}" stroke-linecap="round"/>`;
-      else if (k<.65) sh=`<circle r="${f1(s*.4)}" fill="${c}"/>`;
-      else if (k<.85) sh=`<path d="M0 ${f1(-s*.6)}L${f1(s*.55)} ${f1(s*.4)}L${f1(-s*.55)} ${f1(s*.4)}Z" fill="${c}"/>`;
-      else sh=`<rect x="${f1(-s*.5)}" y="${f1(-s*.12)}" width="${f1(s)}" height="${f1(s*.24)}" fill="${c}"/>`;
-      out+=`<g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot})">${sh}</g>`; }
-    return {g:out, anim:null}; },
-};
 const KINDS = ["saw","sq","sine","tri","stripes","check","rings","confetti"], ROUND = ["spiral","rays","rings"];
 
 let TID = 0;
-const ANIMS = [], TILESETS = {}, VIS = new Set();
+const ANIMS = [], TILESETS = {}, VIS = new Set(), RBY = new Map();
 const io = new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?VIS.add(e.target):VIS.delete(e.target)));
 
-/* ---------- pixel engine ----------
- * Patterns are drawn at pixel resolution on a small canvas, every pixel is snapped to one of
- * the tile's colours, and the result goes back into the SVG as one path per colour (made of
- * horizontal runs). Same pixels in every browser and in the plugin, only palette colours,
- * and moves happen a whole pixel at a time. */
-const pixCell = p => Math.max(6, p*.17);
-// A line thinner than one pixel would break up on the grid; widen it a little past a pixel.
-const fatten = (g, cell) => g.replace(/stroke-width="([\d.]+)"/g, (m,v) => `stroke-width="${f1(Math.max(+v, cell*1.2))}"`);
-const PIXFILL = ["var(--fg)","var(--t3)","var(--bg)",INK];        // output colours, by class
-const PIXKEY = {"var(--fg)":"#f00","var(--t3)":"#0f0","var(--bg)":"#00f"};  // drawn as pure channels
-const pixPaths = () => `<g class="px">${PIXFILL.map(f=>`<path fill="${f}"/>`).join("")}</g>`;
-function parseTf(t){
-  const out=[]; if (!t) return out;
-  t.replace(/(translate|rotate)\(([^)]*)\)/g, (m,k,a) => { const n=a.trim().split(/[\s,]+/).map(Number); out.push(k==="rotate" ? ["r",n[0]] : ["t",n[0],n[1]||0]); return m; });
-  return out;
-}
-function toOps(markup){
-  const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, "image/svg+xml"), ops=[];
-  const walk = (node, tf) => { for (const el of node.children){
-    const t = tf.concat(parseTf(el.getAttribute("transform"))), A = n => el.getAttribute(n);
-    if (el.tagName==="g") { walk(el, t); continue; }
-    const path = new Path2D();
-    if (el.tagName==="path") path.addPath(new Path2D(A("d")));
-    else if (el.tagName==="circle") path.arc(+A("cx")||0, +A("cy")||0, +A("r"), 0, 2*Math.PI);
-    else if (el.tagName==="rect") path.rect(+A("x")||0, +A("y")||0, +A("width"), +A("height"));
-    else continue;
-    const stroke = A("stroke");
-    ops.push({path, tf:t, fill: A("fill") ?? (stroke ? "none" : "var(--fg)"), stroke, sw:+A("stroke-width")||1,
-      join:A("stroke-linejoin")||"miter", cap:A("stroke-linecap")||"butt", ml:+A("stroke-miterlimit")||4});
-  } };
-  walk(doc.documentElement, []);
-  return ops;
-}
-const keyCol = c => PIXKEY[c] ?? "#fff";   // anything else (the ink) is white
-function drawOps(ctx, ops){
-  for (const o of ops){
-    ctx.save();
-    for (const [k,a,b] of o.tf) k==="t" ? ctx.translate(a,b) : ctx.rotate(a*Math.PI/180);
-    if (o.fill && o.fill!=="none"){ ctx.fillStyle=keyCol(o.fill); ctx.fill(o.path); }
-    if (o.stroke && o.stroke!=="none"){ ctx.strokeStyle=keyCol(o.stroke); ctx.lineWidth=o.sw; ctx.lineJoin=o.join; ctx.lineCap=o.cap; ctx.miterLimit=o.ml; ctx.stroke(o.path); }
-    ctx.restore();
+/* ---------- raster engine (after RASTER GIF) ----------
+ * Each tile is a small pixel image computed per pixel: two detuned copies of the tile's
+ * waveform (the moiré), a 2x2 checkerboard dither, quantised to the tile's three colours
+ * (bg, t3, fg). Rows can die (ink) or tear sideways. All randomness comes from
+ * (seed, frame), so frame N wraps into frame 0. Pixels go back into the SVG as one path per
+ * colour, made of horizontal runs: the same pixels in every browser and in the plugin. */
+const RFRAMES = 24;                       // frames per loop
+const TAU = Math.PI*2, fr = x => x-Math.floor(x);
+const WAVE = {
+  saw:  u => fr(u/TAU)*2-1,
+  sq:   u => Math.sin(u)>=0 ? 1 : -1,
+  sine: Math.sin,
+  tri:  u => 1-4*Math.abs(fr(u/TAU+.25)-.5),
+};
+const RFILL = [`var(--bg)`,`var(--t3)`,`var(--fg)`,INK];   // level 0, 1, 2, dead row
+const rasterPaths = () => `<g class="px">${RFILL.map(f=>`<path fill="${f}"/>`).join("")}</g>`;
+/** The value field of each pattern, -1..1, at pixel (x,y) and phase t. */
+function field(R, x, y, t){
+  const {f, det, sl, cx, cy} = R;
+  switch (R.kind){
+    case "saw": case "sq": case "sine":
+      { const W=WAVE[R.kind]; return (W(x*f+t) + W(x*f*det + y*sl - 2*t))/2; }
+    case "tri":     return (WAVE.tri(y*f+t) + WAVE.tri(y*f*det + x*sl - 2*t))/2;
+    case "stripes": return (WAVE.sq((x+y)*f*.7+t) + Math.sin((x+y)*f*.7*det - 2*t))/2;
+    case "check":   return WAVE.sq(x*f*.5+t)*WAVE.sq(y*f*.5)*.8 + Math.sin((x-y)*f*det*.3 - t)*.2;
+    case "rings":   { const r=Math.hypot(x-cx,y-cy); return (Math.sin(r*f-t) + Math.sin(r*f*det - 2*t))/2; }
+    case "spiral":  { const r=Math.hypot(x-cx,y-cy), a=Math.atan2(y-cy,x-cx); return Math.sin(a*R.arms + r*f*.55 - t*R.dir); }
+    case "rays":    { const a=Math.atan2(y-cy,x-cx); return (WAVE.sq(a*R.arms + t*R.dir) + Math.sin(a*R.arms*det + Math.hypot(x-cx,y-cy)*f*.3 - t))/2; }
+    default: { // confetti: noise that reshuffles a few times per loop
+      const k = Math.floor(t/TAU*6), h = Math.sin(x*127.1 + y*311.7 + k*74.7 + R.seed)*43758.5453;
+      return fr(h)*2-1; }
   }
 }
-let pixCv = null;
-function pixRaster(P, apply){
-  if (!pixCv) pixCv = document.createElement("canvas");
-  if (pixCv.width<P.cw) pixCv.width=P.cw;
-  if (pixCv.height<P.ch) pixCv.height=P.ch;
-  const ctx = pixCv.getContext("2d", {willReadFrequently:true});
-  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,P.cw,P.ch);
-  ctx.setTransform(1/P.cell,0,0,1/P.cell,0,0); apply?.(ctx); drawOps(ctx, P.ops);
-  const d = ctx.getImageData(0,0,P.cw,P.ch).data, c=P.cell, out=["","","",""];
-  const cls = i => { const r=d[i], g=d[i+1], b=d[i+2]; if (d[i+3]<128) return -1;
-    if (r>140&&g>140&&b>140) return 3; return r>=g&&r>=b ? 0 : g>=b ? 1 : 2; };
-  for (let y=0; y<P.ch; y++){
-    let x=0;
-    while (x<P.cw){
-      const k=cls((y*P.cw+x)*4); if (k<0){ x++; continue; }
-      let x2=x+1; while (x2<P.cw && cls((y*P.cw+x2)*4)===k) x2++;
-      out[k]+=`M${f1(x*c)} ${f1(y*c)}h${f1((x2-x)*c)}v${f1(c)}h${f1(-(x2-x)*c)}z`; x=x2;
+/** Rasterise one frame; returns path data for each colour. */
+function rasterFrame(R, frame, glitch){
+  const t = frame/RFRAMES*TAU, rand = rng32(R.seed*7919 + frame + (glitch ? 104729 : 0)), c = R.cell, out = ["","","",""];
+  const dead = glitch ? .06 : R.dead, tear = glitch ? .3 : R.tear;
+  const row = new Int8Array(R.cw);
+  for (let y=0; y<R.ch; y++){
+    if (rand() < dead){ out[3]+=`M0 ${f1(y*c)}h${f1(R.cw*c)}v${f1(c)}h${f1(-R.cw*c)}z`; continue; }
+    const jit = rand() < tear ? 1+Math.floor(rand()*(glitch?4:2)) : 0;
+    for (let x=0; x<R.cw; x++){
+      const v = field(R, x+jit, y, t) + ((x+y)&1)*R.dither;        // RASTER's checkerboard dither
+      row[x] = Math.max(0, Math.min(2, Math.floor((v+1)/(2+R.dither)*3)));
     }
+    let x=0;
+    while (x<R.cw){ const k=row[x]; let x2=x+1; while (x2<R.cw && row[x2]===k) x2++;
+      out[k]+=`M${f1(x*c)} ${f1(y*c)}h${f1((x2-x)*c)}v${f1(c)}h${f1(-(x2-x)*c)}z`; x=x2; }
   }
   return out;
 }
-/** Show one frame of a pixel tile; `key` names the frame so repeats come from the cache. */
-function pixFrame(P, key, apply){
-  if (!P.paths) return;
-  let s = P.cache.get(key);
-  if (!s){ s = pixRaster(P, apply); if (P.cache.size<240) P.cache.set(key, s); }
-  if (P.last!==key){ P.paths.forEach((p,i)=>p.setAttribute("d", s[i])); P.last=key; }
+function rasterState(kind, w, h, p, seed, cell){
+  const r = rng32(seed), cw = Math.ceil(w/cell), ch = Math.ceil(h/cell);
+  return {kind, seed, cell, cw, ch, f: TAU/Math.max(3, p/cell*(.8+r()*.5)), det: 1+.02+r()*.08, sl: r()*.35,
+    dither: .12+r()*.22, dead: .006, tear: .025, arms: 4+Math.floor(r()*5), dir: r()<.5?-1:1,
+    cx: r()<.5 ? 0 : cw, cy: kind==="rings" ? ch : ch/2, cache: new Map(), paths: null, last: null};
 }
-const pixState = (markup, cell, w, h) => ({markup, cell, w, h, cw:Math.ceil(w/cell), ch:Math.ceil(h/cell), cache:new Map(), ops:null, paths:null, last:null});
+/** Show `frame`; a glitching frame is never cached. */
+function showRaster(R, frame, glitch){
+  if (!R.paths) return;
+  const key = glitch ? null : frame;
+  if (key!==null && R.last===key) return;
+  let s = key!==null && R.cache.get(key);
+  if (!s){ s = rasterFrame(R, frame, glitch); if (key!==null) R.cache.set(key, s); }
+  R.paths.forEach((p,i)=>p.setAttribute("d", s[i])); R.last = key;
+}
+const rasterCell = (w,h) => Math.max(5, Math.min(w,h)/15);
 function makeTile(t, kind, pair, t3, seed, icon){
   const {x,y,w,h}=t, r=rng32(seed), bg=C[pair[0]], fg=C[pair[1]], id="t"+(TID++);
   const p = Math.max(22, Math.min(64, Math.min(w,h)*(.28+r()*.2)));
@@ -423,7 +381,11 @@ function makeTile(t, kind, pair, t3, seed, icon){
   if (kind==="icon"){
     const s=Math.min(w,h)*.74, col = pair[1]==="ink" ? C.yellow : fg;
     inner=`<svg x="${f1((w-s)/2)}" y="${f1((h-s)/2)}" width="${f1(s)}" height="${f1(s)}" viewBox="0 0 100 100">${ICON[icon](col)}</svg>`;
-  } else { const o=PAT[kind](w,h,p,r), cell=pixCell(p); pix=pixState(fatten(o.g, cell), cell, w, h); inner=pixPaths(); anim=o.anim; }
+  } else {
+    const R = rasterState(kind, w, h, p, seed, rasterCell(w,h));
+    if (kind==="spiral"||kind==="rays"){ R.cx=R.cw/2; R.cy=R.ch/2; }
+    pix = R; inner = rasterPaths(); anim = {type:"raster"};
+  }
   const svg = `<svg class="tile" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden" style="--bg:${bg};--fg:${fg};--t3:${C[t3]}" data-bg="${bg}" data-fg="${fg}"><rect width="${w}" height="${h}" fill="var(--bg)"/>${inner}</svg><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK}" stroke-width="5"/>`;
   return {svg, id, anim, pix};
 }
@@ -432,11 +394,12 @@ function heroTile(g, {face={fc:420,q:14,mood:"idle"}, live=true, art="synth"}={}
   let d=""; for (let k=0;k<N;k+=2){ const a0=k*2*Math.PI/N, a1=(k+1)*2*Math.PI/N; d+=`M${f1(cx)} ${f1(cy)}L${f1(cx+R*Math.cos(a0))} ${f1(cy+R*Math.sin(a0))}L${f1(cx+R*Math.cos(a1))} ${f1(cy+R*Math.sin(a1))}Z`; }
   const ic=(name,col,fx,fy,fs)=>{ const s=Math.min(w,h)*fs; return `<svg x="${f1(w*fx-s/2)}" y="${f1(h*fy-s/2)}" width="${f1(s)}" height="${f1(s)}" viewBox="0 0 100 100">${ICON[name](col)}</svg>`; };
   const S=Math.min(w,h)*.66;
-  const svg = `<svg class="tile hero" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden" style="--fg:${C.violet}"><rect width="${w}" height="${h}" fill="${C.blue}"/>${pixPaths()}
+  const svg = `<svg class="tile hero" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden" style="--bg:${C.blue};--fg:${C.violet};--t3:${C.pink}"><rect width="${w}" height="${h}" fill="${C.blue}"/>${rasterPaths()}
     ${ic("burst",C.yellow,.13,.14,.22)}${ic("sparkle",C.paper,.87,.15,.15)}${ic("sparkle",C.pink,.1,.86,.14)}${ic("burst",C.pink,.87,.85,.22)}${ic("bolt",C.yellow,.88,.5,.15)}
     ${art==="synth" ? (()=>{ const sw=w*.92, sh=sw*440/620; return `<svg x="${f1(cx-sw/2)}" y="${f1(cy-sh/2+h*.03)}" width="${f1(sw)}" height="${f1(sh)}" viewBox="0 0 620 440" overflow="visible">${synthArt()}</svg>`; })()
       : `<svg x="${f1(cx-S/2)}" y="${f1(cy-S/2)}" width="${f1(S)}" height="${f1(S)}" viewBox="0 0 240 240" overflow="visible">${faceInner({...face,live})}</svg>`}</svg><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK}" stroke-width="5"/>`;
-  return {svg, id, anim:{type:"spin",cx,cy,speed:-6}, hero:true, pix:pixState(`<path d="${d}" fill="var(--fg)"/>`, Math.min(w,h)*.03, w, h)};
+  const RS = rasterState("rays", w, h, 60, 77, Math.min(w,h)/40); RS.cx=RS.cw/2; RS.cy=RS.ch/2; RS.arms=12; RS.dither=.3; RS.dead=0; RS.tear=.01;
+  return {svg, id, anim:{type:"raster"}, hero:true, pix:RS};
 }
 // Guillotine cut, snapped to U: the patchwork layout.
 function split(g, r, min, U, out){
@@ -456,7 +419,7 @@ function poster({W,H,hero,min,U,seed,over="",attrs="",face,art="synth"}){
   let body="", made=[], prev="";
   for (const t of tiles){
     const ar=t.w/t.h, small=Math.max(t.w,t.h)<=min*1.3;
-    let kind = small&&r()<.5 ? "icon" : (ar>.7&&ar<1.45&&r()<.4 ? pick(r,ROUND) : pick(r,KINDS));
+    let kind = small&&r()<.5 ? pick(r,KINDS) : (ar>.7&&ar<1.45&&r()<.4 ? pick(r,ROUND) : pick(r,KINDS));
     let pair = kind==="spiral"&&r()<.6 ? (r()<.5?["ink","paper"]:["paper","ink"]) : pick(r,PAIRS);
     if (pair.join()===prev) pair = pick(r,PAIRS);
     prev = pair.join();
@@ -469,7 +432,7 @@ function poster({W,H,hero,min,U,seed,over="",attrs="",face,art="synth"}){
 }
 function bind(el, made, set){
   for (const m of made){
-    if (m.pix){ const P=m.pix; P.ops ??= toOps(P.markup); P.paths=[...el.querySelectorAll("#"+m.id+" .px path")]; P.last=null; pixFrame(P, "0"); }
+    if (m.pix){ RBY.set(m.id, m.pix); m.pix.paths=[...el.querySelectorAll("#"+m.id+" .px path")]; m.pix.last=null; showRaster(m.pix, 0); }
     if (m.anim){ m.anim.pix=m.pix; m.anim.box=el; m.anim.rate=(TID%2?.5:-.5); ANIMS.push(m.anim); }
   }
   if (set) TILESETS[set]=made.filter(m=>!m.hero).map(m=>document.getElementById(m.id));
@@ -637,6 +600,7 @@ function flip(list, n){
   for (let i=0;i<n;i++){
     const el=list[Math.floor(Math.random()*list.length)];
     el.style.setProperty("--bg", el.dataset.fg); el.style.setProperty("--fg", el.dataset.bg);
+    const R = RBY.get(el.id); if (R) R.glitchUntil = performance.now()+160;
     clearTimeout(el._t); el._t=setTimeout(()=>{ el.style.setProperty("--bg", el.dataset.bg); el.style.setProperty("--fg", el.dataset.fg); }, 160);
   }
 }
@@ -715,14 +679,8 @@ function frame(t){
   readout.textContent=Math.round(fc)+" Hz";
   if (!reduce) for (const a of ANIMS){
     if (!VIS.has(a.box)) continue;
-    const P=a.pix; if (!P) continue;
-    // Moves snap to whole pixels / small steps, so frames repeat and come from the cache.
-    if (a.type==="flow"){ const ph=((beats*a.rate)%1+1)%1, v=Math.round(ph*a.period/P.cell)*P.cell % a.period;
-      pixFrame(P, "f"+f1(v), ctx => a.axis==="x" ? ctx.translate(v,0) : ctx.translate(0,v)); }
-    else if (a.type==="spin"){ const ang=Math.round(((beats*a.speed)%360+360)%360/3)*3;
-      pixFrame(P, "s"+ang, ctx => { ctx.translate(a.cx,a.cy); ctx.rotate(ang*Math.PI/180); ctx.translate(-a.cx,-a.cy); }); }
-    else if (a.type==="pulse"){ const sc=Math.round((1+.07*Math.pow(1-(beats%1),3))*100)/100;
-      pixFrame(P, "p"+sc, ctx => { ctx.translate(a.cx,a.cy); ctx.scale(sc,sc); ctx.translate(-a.cx,-a.cy); }); }
+    const R=a.pix; if (!R) continue;
+    showRaster(R, Math.floor((((beats*a.rate)%1+1)%1)*RFRAMES), R.glitchUntil > performance.now());
   }
   requestAnimationFrame(frame);
 }

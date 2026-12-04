@@ -1,11 +1,11 @@
 /* ACID ENGINEER site — Fest patchwork identity (v0.4) */
 :root{
-  --ink:#16181F; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
+  --ink:#16181F; --graphite:#2A2C33; --chalk:#E9EBF0; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
   --blue:#7CB9E8; --pink:#E87CB9; --green:#7CE8AB; --orange:#E8AB7C; --sky:#7CDDE8; --violet-text:#5E35A8;
 }
 *{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--graphite);color:var(--chalk);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 .mono{font-family:"Space Mono",monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
@@ -122,3 +122,7 @@ section.block{padding:54px 0 6px}
 @media (prefers-reduced-motion:reduce){ .face{transition:none} }
 /* inside the plugin's WebView: no site navigation */
 .in-plugin header.top .nav, .in-plugin body > footer{display:none}
+/* graphite page: light panels keep ink text */
+.top,.card,.mod,.panel,.road li,.btn,.nav a,.seg button,.screen{color:var(--ink)}
+a{color:var(--sky)}
+.top a,.card a,.mod a,.panel a,.road a{color:inherit}
