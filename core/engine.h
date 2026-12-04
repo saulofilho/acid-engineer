@@ -9,9 +9,13 @@
 // share voice 0 in mono mode (legato glide, as before) or get voices 1..15 in
 // poly mode, where the oldest voice is stolen with a short fade.
 // Knob moves are smoothed so they never click.
+//
+// Phase 3: each voice also has an Osc B (engines.h): wavetable, harmonic,
+// granular or modal, mixed with Osc A before the filter.
 #pragma once
 #include <cstdint>
 #include "params.gen.h"
+#include "engines.h"
 
 namespace ae {
 
@@ -32,6 +36,8 @@ struct Shared {
     float cutoff = 420.f, res = 16.f, driveK = 1.f, driveNorm = 1.f;
     bool ladder = false, square = false;
     float attack = .003f, decay = .3f, sustain = 1.f, release = .036f;
+    float levelA = 1.f;   // Osc A into the filter (osc.level / 0.8, so the default is 1)
+    OscbShared ob;        // Osc B
 };
 
 class Voice {
@@ -53,6 +59,9 @@ public:
 
 private:
     void ampFor(const Shared& g);
+
+    OscB oscb_;
+    float accent_ = 0.f;
 
     // oscillator and glide
     double phase_ = 0.0;
@@ -102,7 +111,7 @@ public:
 
 private:
     float hzForSemis(float semisOverA1) const;
-    float peakFor(float accent) const { return (.55f + .45f * accent) * p_[kOscLevel]; }
+    float peakFor(float accent) const { return (.55f + .45f * accent) * .8f; }  // osc.level now scales Osc A into the filter
     void trigger0(float hz, float accent, float glideSeconds);   // voice 0 (sequencer, mono keys)
     void startStep();
     void smooth(bool jump);

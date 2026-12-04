@@ -1,5 +1,5 @@
-// Equivalence test: render Squelch with the WASM core and compare it with
-// the native render in out/squelch.wav (run `make test` first).
+// Equivalence test: render Squelch and each Osc B engine with the WASM core and
+// compare them with the native renders in out/ (run `make test` first).
 // Bit-identical output is not expected; audible differences must be zero.
 import {readFileSync} from "node:fs";
 
@@ -21,14 +21,34 @@ for (let pos = 0; pos < total; pos += 128){
   wasm.set(new Float32Array(x.memory.buffer, x.ae_buffer(), n), pos);
 }
 
-const wav = readFileSync("out/squelch.wav");
-const native = new Int16Array(wav.buffer, wav.byteOffset+44, (wav.length-44)/2);
-let errSum = 0, sigSum = 0, maxErr = 0;
-for (let i = 0; i < total; i++){
-  const q = Math.round(Math.max(-1, Math.min(1, wasm[i]))*32767)/32767, nv = native[i]/32767, e = q-nv;
-  errSum += e*e; sigSum += nv*nv; maxErr = Math.max(maxErr, Math.abs(e));
+let failed = 0;
+function compare(name, path, wasm){
+  const wav = readFileSync(path);
+  const native = new Int16Array(wav.buffer, wav.byteOffset+44, (wav.length-44)/2);
+  let errSum = 0, sigSum = 0, maxErr = 0;
+  for (let i = 0; i < wasm.length; i++){
+    const q = Math.round(Math.max(-1, Math.min(1, wasm[i]))*32767)/32767, nv = native[i]/32767, e = q-nv;
+    errSum += e*e; sigSum += nv*nv; maxErr = Math.max(maxErr, Math.abs(e));
+  }
+  const snr = 10*Math.log10(sigSum/Math.max(errSum, 1e-20));
+  const ok = snr > 90 || maxErr <= 2.5/32767;  // 2 LSB: a decaying tail lowers the SNR, not the audible error
+  if (!ok) failed++;
+  console.log(`${ok?"ok:  ":"FAIL:"} ${name}: WASM vs native, max error ${maxErr.toExponential(2)}, SNR ${snr === Infinity ? "inf" : snr.toFixed(1)+" dB"}`);
 }
-const snr = 10*Math.log10(sigSum/Math.max(errSum, 1e-20));
-const ok = snr > 90 || maxErr <= 2/32767;
-console.log(`${ok?"ok:  ":"FAIL:"} WASM vs native, max error ${maxErr.toExponential(2)}, SNR ${snr === Infinity ? "inf" : snr.toFixed(1)+" dB"}`);
-process.exit(ok ? 0 : 1);
+compare("squelch", "out/squelch.wav", wasm);
+
+// Each Osc B engine alone, as the native test's alone(): Osc A off, filter open.
+const ids = JSON.parse(readFileSync("docs/js/params.json", "utf8")).params.map(p=>p.id);
+const set = (id, v) => x.ae_set_param(ids.indexOf(id), v);
+["wavetable", "harmonic", "granular", "modal"].forEach((name, en) => {
+  x.ae_init(SR);
+  set("osc.level", 0); set("oscb.level", 1); set("oscb.engine", en);
+  set("oscb.morph", .5); set("oscb.shape", name === "modal" ? .6 : .3); set("oscb.tune", 0);
+  set("filter.cutoff", 12000); set("filter.res", 0); set("filter.env", 0); set("amp.drive", 0); set("amp.sustain", 1);
+  x.ae_process(64);
+  x.ae_note_on(45);
+  const n = SR/2, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  compare(name, `out/oscb-${name}.wav`, out);
+});
+process.exit(failed ? 1 : 0);

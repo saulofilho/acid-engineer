@@ -19,6 +19,8 @@ function freeStep(a, k){
   return order.find(i => p[i].g && !p[i][k]) ?? order.find(i => !p[i][k]) ?? 4;
 }
 const val = (x, b) => typeof x === "function" ? x(b) : x;
+// Done once the knob has gone above `hi` and then come back below `lo` during this step.
+function upDown(a, s, id, hi, lo){ if (a.get(id) > hi) s.up = true; return !!s.up && a.get(id) < lo; }
 
 /** Chapter 1: the acid voice (phases 0–1). `done` gets the api and the state when the step began. */
 export const CHAPTERS = [{
@@ -84,7 +86,48 @@ export const CHAPTERS = [{
       text:"Each voice has its own oscillator, filter envelope and amplifier. When you ask for more voices than there are, the oldest one fades out in 2 ms and is reused.",
       task:"Hold three keys at once (A, D and G on your computer keyboard make a chord).", done:a=>a.held()>=3 },
     { id:"shape-end", at:"#rack", title:"That is phase 2",
-      text:"Two filters, an ADSR on every voice, mono or poly. Set Attack, Sustain and Release back (double-click a knob for its default) to return to the acid sound. The next chapters arrive with the engines of phase 3." },
+      text:"Two filters, an ADSR on every voice, mono or poly. Set Attack, Sustain and Release back (double-click a knob for its default) to return to the acid sound. Next chapter: Osc B and its four engines." },
+  ]}, {
+  id:"engines", title:"Four engines", steps: [
+    { id:"oscb", at:'section.mod[aria-label="Osc B"]', title:"A second oscillator",
+      text:"Osc B sits next to the saw and goes through the same filter, drive and amplifier. It does not make its sound one way: it has four engines, four different ideas of what an oscillator is. Keep the loop playing.",
+      task:"Turn Osc B's Level above 0.5.", done:a=>a.get("oscb.level")>.5 },
+    { id:"solo", at:P("osc.level"), title:"Hear it alone",
+      text:"Turn the saw of Osc A down for a while, so all you hear is Osc B.",
+      task:"Turn Osc A's Level below 0.1.", done:a=>a.get("osc.level")<.1 },
+    { id:"wavetable", at:P("oscb.morph"), title:"Wavetable: a flip-book of waves",
+      text:"A wavetable is a stack of single cycles, one per frame. Morph moves through the stack, so the tone changes shape as you turn. Each frame is stored ten times with fewer and fewer harmonics; high notes read a copy with nothing above the Nyquist limit, so they do not alias.",
+      task:"With the engine on wavetable, turn Morph by a third of its range.", done:(a,s)=>a.get("oscb.engine")==="wavetable" && Math.abs(a.get("oscb.morph")-s.morph)>.33 },
+    { id:"table", at:P("oscb.table"), title:"Four tables",
+      text:"acid goes from saw to square to a thin pulse; vowel walks through a, e, i, o, u; fold drives a sine into a folder; sync is a saw restarted by a slower cycle. Try them all with Morph.",
+      task:"Pick the vowel table.", done:a=>a.get("oscb.table")==="vowel" },
+    { id:"fold", at:P("oscb.shape"), title:"Fold",
+      text:"Shape folds the wave back on itself when it gets too big, which adds bright, glassy harmonics on top of the table.",
+      task:"Turn Fold above 0.5, listen, then back to 0.", done:(a,s)=>upDown(a,s,"oscb.shape",.5,.05) },
+    { id:"harmonic", at:P("oscb.engine"), title:"Harmonic: build it from sines",
+      text:"Additive synthesis adds up sine waves, one per harmonic, up to 48. Bright tilts their loudness from dark to bright, and Stretch pulls them apart from whole multiples, the way a stiff string or a bell does.",
+      task:"Switch the engine to harmonic.", done:a=>a.get("oscb.engine")==="harmonic" },
+    { id:"stretch", at:P("oscb.shape"), title:"Stretch it into a bell",
+      text:"With the partials no longer at whole multiples, the tone stops sounding like one pitch and starts to ring like metal.",
+      task:"Turn Stretch above 0.6, listen, then back to 0.", done:(a,s)=>upDown(a,s,"oscb.shape",.6,.05) },
+    { id:"granular", at:P("oscb.engine"), title:"Granular: a cloud of grains",
+      text:"Granular plays many tiny slices of a recorded sound at once, each faded in and out. The source here is two seconds of a voice singing a, e, i, o, u, made by the core; the grains are tuned to your note.",
+      task:"Switch the engine to granular.", done:a=>a.get("oscb.engine")==="granular" },
+    { id:"position", at:P("oscb.morph"), title:"Move through the source",
+      text:"Position is where in the source the grains come from, so turning it walks through the vowels. Grain sets how long each grain is: short grains buzz, long ones blur.",
+      task:"Turn Position by a third of its range.", done:(a,s)=>Math.abs(a.get("oscb.morph")-s.morph)>.33 },
+    { id:"modal", at:P("oscb.engine"), title:"Modal: strike something",
+      text:"Modal synthesis models an object that vibrates: one resonator per vibration mode, struck by a short burst of noise on every note. Accents strike harder and brighter.",
+      task:"Switch the engine to modal.", done:a=>a.get("oscb.engine")==="modal" },
+    { id:"decay", at:P("oscb.shape"), title:"Let it ring",
+      text:"Decay is how long the object rings after each strike. High modes die sooner than low ones, as they do in wood and metal.",
+      task:"Turn Decay above 0.7.", done:a=>a.get("oscb.shape")>.7 },
+    { id:"material", at:P("oscb.morph"), title:"Change the material",
+      text:"Material moves the modes: whole multiples at the left (a string), spread apart in the middle (a bar), crowded at the right (a drum skin).",
+      task:"Turn Material up to the drum skin (above 0.85), then down to the string (below 0.15).", done:(a,s)=>upDown(a,s,"oscb.morph",.85,.15) },
+    { id:"engines-end", at:P("osc.level"), title:"Mix them",
+      text:"Bring the saw back: Osc A and Osc B go into the same filter, so the face still shows the sweep on top of the new sound. Tune on Osc B moves it in semitones, for fifths and octaves.",
+      task:"Turn Osc A's Level above 0.5.", done:a=>a.get("osc.level")>.5 },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));
@@ -122,7 +165,7 @@ function go(i){
   if (i>=ALL.length){ save({i:0}); stopTour(); return; }
   i = Math.max(0, i);
   const s = ALL[i]; ui.i = i; ui.doneAt = 0;
-  ui.began = {notes: ui.api.notes()};
+  ui.began = {notes: ui.api.notes(), morph: ui.api.get("oscb.morph")};
   if (s.pick) ui.began.k = s.pick(ui.api);
   save({i});
   const c = ui.card;

@@ -15,6 +15,7 @@ body{margin:0;background:var(--page);color:var(--on-page);font:calc(17px*var(--b
 a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 .mono{font-family:var(--mono);font-size:calc(12px*var(--mz));letter-spacing:.1em;text-transform:uppercase}
+[hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:4px solid var(--pink);outline-offset:2px}
 
@@ -208,3 +209,4 @@ a{color:var(--link)}
 [data-theme=noir] .art::after{opacity:.75}
 .top .nav a{color:var(--on-panel2)}
 .top .nav a[aria-current="page"]{color:var(--paper)}
+.card a.btn,.mod a.btn,.panel a.btn{color:var(--ink)}

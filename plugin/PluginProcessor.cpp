@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 2;
+constexpr int kCurrentPhase = 3;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {

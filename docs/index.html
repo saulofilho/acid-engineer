@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ACID ENGINEER — a study synth whose filter has a face</title>
 <meta name="description" content="ACID ENGINEER is a study synthesizer built in the open: one C++ core, a plugin and a web version. The filter has a face.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ACID ENGINEER">
+<meta property="og:title" content="ACID ENGINEER — a study synth whose filter has a face">
+<meta property="og:description" content="ACID ENGINEER is a study synthesizer built in the open: one C++ core, a plugin and a web version. The filter has a face.">
+<meta property="og:url" content="https://saulofilho.github.io/acid-engineer/">
+<meta property="og:image" content="https://saulofilho.github.io/acid-engineer/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ACID ENGINEER: a cartoon synth with a smiling face on its screen, in a patchwork of pixel patterns">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://saulofilho.github.io/acid-engineer/img/share.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="js/themes.js"></script>
@@ -49,7 +62,7 @@
       <li><span class="n">0</span><div><b>Site and UI shell</b><p>This site and the full interface, playing through a small Web Audio stand-in engine.</p></div><span class="st">Built</span></li>
       <li><span class="n">1</span><div><b>Core skeleton</b><p>The C++ core in WebAssembly replaces the stand-in; the JUCE plugin opens the same UI.</p></div><span class="st">Built</span></li>
       <li><span class="n">2</span><div><b>Voice and bridge</b><p>Analog-style voice, ladder filter, ADSR, 16 voices, smoothing.</p></div><span class="st">Built</span></li>
-      <li class="now"><span class="n">3</span><div><b>Engines</b><p>Wavetable, sample, harmonic, granular and modal.</p></div><span class="st">Next</span></li>
+      <li class="now"><span class="n">3</span><div><b>Engines</b><p>Osc B with wavetable, harmonic, granular and modal engines (built); loading samples and tables from files is next.</p></div><span class="st">Half built</span></li>
       <li><span class="n">4</span><div><b>Filters</b><p>Two filters, series / parallel / morph, oversampling.</p></div><span class="st">Planned</span></li>
       <li><span class="n">5</span><div><b>Modulation</b><p>Envelopes, LFOs, drawable functions, macros, drag and drop.</p></div><span class="st">Planned</span></li>
       <li><span class="n">6</span><div><b>Sequencer</b><p>Probability, ratchets, per-step modulation, arpeggiator.</p></div><span class="st">Planned</span></li>

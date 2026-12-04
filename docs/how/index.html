@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How it works — ACID ENGINEER</title>
 <meta name="description" content="How a subtractive acid synth works, from oscillator to speaker, with live demos played by the ACID ENGINEER core.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ACID ENGINEER">
+<meta property="og:title" content="How it works — ACID ENGINEER">
+<meta property="og:description" content="How a subtractive acid synth works, from oscillator to speaker, with live demos played by the ACID ENGINEER core.">
+<meta property="og:url" content="https://saulofilho.github.io/acid-engineer/how/">
+<meta property="og:image" content="https://saulofilho.github.io/acid-engineer/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ACID ENGINEER: a cartoon synth with a smiling face on its screen, in a patchwork of pixel patterns">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://saulofilho.github.io/acid-engineer/img/share.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="../js/themes.js"></script>
@@ -128,8 +141,57 @@
         <p>A <b>voice</b> is one full copy of the sound path: oscillator, filter, filter envelope, drive and amplifier. One voice plays one note.</p>
         <p><b>Mono</b> keeps a single voice: a new key takes the pitch over (gliding when you hold the old one), which is how bass lines work. <b>Poly</b> gives every key its own voice. The core has 16: the sequencer keeps one, the keys share 15.</p>
         <p>Ask for a 16th key and the oldest voice is <b>stolen</b>: it fades out over 2 ms (a cut would click) and starts the new note. Voices that are only releasing go first.</p>
+        <p class="mono small">That was phase 2. Phase 3 adds the sections below: Osc B and its four engines.</p>
       </div>
       <div class="card demo" data-demo="voices"></div>
+    </div>
+  </section>
+  <section class="hsec" id="wavetable" aria-labelledby="h-wavetable">
+    <div class="sechead"><span class="no">10</span><h2 id="h-wavetable">Wavetable: a flip-book of waves</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>Phase 3 adds a second oscillator, <b>Osc B</b>, with four engines: four different ideas of what an oscillator is. It goes into the same filter as the saw.</p>
+        <p>A <b>wavetable</b> is a stack of single cycles, one per <b>frame</b>. <b>Morph</b> reads between two neighbouring frames, so turning it changes the shape of the wave smoothly: saw to square, one vowel to the next.</p>
+        <p>A sharp wave has harmonics far above what a high note can hold. Anything past half the sample rate (the <b>Nyquist</b> limit) folds back as noise: aliasing. So every frame is stored ten times, each copy with half the harmonics of the one before (<b>mipmaps</b>), and each note reads the richest copy that still fits.</p>
+        <p class="mono small">In the core: 4 tables × 8 frames × 10 levels × 1024 samples, made at start-up with an FFT: the bins above each level's limit are zeroed, then an inverse FFT. Shape adds a sine wavefolder.</p>
+      </div>
+      <div class="card demo" data-demo="wavetable"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="harmonic" aria-labelledby="h-harmonic">
+    <div class="sechead"><span class="no">11</span><h2 id="h-harmonic">Harmonic: build it from sines</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>Section 01 said any repeating wave is a stack of sines. <b>Additive</b> synthesis builds the sound that way, one sine per harmonic (a <b>partial</b>), and sets each one's loudness.</p>
+        <p>Turning 48 loudness knobs is no fun, so two controls shape them all. <b>Bright</b> tilts the stack: −18 dB per octave is dark and round, 0 dB is buzzy. <b>Stretch</b> pulls the partials away from whole multiples, as in a stiff piano string or a bell: f<sub>n</sub> = n·f<sub>0</sub>·√(1 + B·n²).</p>
+        <p class="mono small">In the core: up to 48 partials from a sine table; partials above 0.45 × the sample rate are left out, so there is nothing to alias.</p>
+      </div>
+      <div class="card demo" data-demo="harmonic"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="granular" aria-labelledby="h-granular">
+    <div class="sechead"><span class="no">12</span><h2 id="h-granular">Granular: a cloud of grains</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p><b>Granular</b> synthesis chops a recorded sound into tiny <b>grains</b>, from a few milliseconds to a fifth of a second, fades each one in and out, and plays many at once.</p>
+        <p><b>Position</b> is where in the source the grains come from: hold it still and a moment of the sound freezes; move it and you walk through the recording at your own speed. <b>Grain</b> is their length: short grains buzz, long ones blur together. Each grain is read faster or slower so it lands on the note you play.</p>
+        <p class="mono small">In the core: 35 grains a second with a little random timing, each with a Hann window; the source is 2 s of a voice-like tone moving through a, e, i, o, u, made at start-up. Your own samples arrive in phase 3b.</p>
+      </div>
+      <div class="card demo" data-demo="granular"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="modal" aria-labelledby="h-modal">
+    <div class="sechead"><span class="no">13</span><h2 id="h-modal">Modal: strike something</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A struck object rings at a handful of frequencies at once, its <b>modes</b>. <b>Modal</b> synthesis gives each mode a resonator (a two-pole filter that rings when hit) and hits them all with a short burst of noise on every note.</p>
+        <p>The spacing of the modes is the <b>material</b>: whole multiples for a string, spread out for a bar (1, 2.76, 5.40…), crowded together for a drum skin. <b>Decay</b> is how long it rings; the high modes die sooner, as in wood and metal.</p>
+        <p class="mono small">In the core: 16 resonators y = b·x + 2r·cos(w)·y₁ − r²·y₂, with r set so each mode falls 60 dB in its decay time. Accents strike harder: a shorter, brighter burst.</p>
+      </div>
+      <div class="card demo" data-demo="modal"></div>
     </div>
   </section>
 </main>

@@ -41,6 +41,8 @@ void Voice::start(float hz, float peak, float accent, float envMod, float envDec
     envDelta_ = std::fmin(16000.f, base * std::pow(2.f, envMod * 5.f + accent * 1.6f)) - base;
     envTau_ = std::fmax(.02f, envDecay * (accent > 0.f ? .6f : 1.f)) / 3.f;
     envT_ = 0.f;
+    accent_ = accent;
+    oscb_.start(hz, accent, g.sr, g.ob);  // cheap; a modal strike must not wait for the level
     updateFilter(g);
 }
 
@@ -83,6 +85,7 @@ void Voice::updateFilter(const Shared& g) {
         a2_ = float((1.0 - alpha) / a0);
     }
     ampFor(g);
+    if (g.ob.level > 0.f) oscb_.control(hz_, g.sr, g.ob);
 }
 
 // ADSR coefficients follow the knobs while a note sounds.
@@ -110,6 +113,8 @@ float Voice::render(const Shared& g) {
         x = float(2.0 * phase_ - 1.0) - polyblep(phase_, dt);
     }
     phase_ += dt; if (phase_ >= 1.0) phase_ -= 1.0;
+    x *= g.levelA;
+    if (g.ob.level > 0.f) x += g.ob.level * oscb_.render(hz_, g.sr, g.ob);
 
     float y;
     if (g.ladder) {
@@ -154,6 +159,7 @@ float Voice::render(const Shared& g) {
 /* ---------------- engine ---------------- */
 
 void Engine::init(float sampleRate) {
+    buildSources();
     *this = Engine{};
     g_.sr = sampleRate;
     for (int i = 0; i < kParamCount; ++i) setParam(i, kParams[i].def);
@@ -187,6 +193,10 @@ float Engine::hzForSemis(float semis) const {
     return kBaseHz * std::pow(2.f, (semis + p_[kOscTune]) / 12.f);
 }
 
+namespace {
+inline int choiceOf(float v) { return int(v + .5f); }
+}
+
 void Engine::smooth(bool jump) {
     const float c = jump ? 0.f : smoothCoef_;
     const float cut = p_[kFilterCutoff], res = p_[kFilterRes], k = 1.f + p_[kAmpDrive] * 24.f;
@@ -201,6 +211,19 @@ void Engine::smooth(bool jump) {
     g_.decay = p_[kAmpDecay];
     g_.sustain = p_[kAmpSustain];
     g_.release = p_[kAmpRelease];
+    // Osc levels and the engine knobs glide like the filter, so they never click.
+    const float la = p_[kOscLevel] / .8f;
+    g_.levelA = la + (g_.levelA - la) * c;
+    OscbShared& ob = g_.ob;
+    const int engine = choiceOf(p_[kOscbEngine]);
+    if (engine != ob.engine) { ob.engine = engine; ob.level = 0.f; }  // a new engine fades in
+    ob.table = choiceOf(p_[kOscbTable]);
+    ob.morph = p_[kOscbMorph] + (ob.morph - p_[kOscbMorph]) * c;
+    ob.shape = p_[kOscbShape] + (ob.shape - p_[kOscbShape]) * c;
+    ob.tuneRatio = std::pow(2.f, std::round(p_[kOscbTune]) / 12.f);
+    const float lb = p_[kOscbLevel];
+    ob.level = lb + (ob.level - lb) * c;
+    if (ob.level < 1e-4f && lb == 0.f) ob.level = 0.f;
 }
 
 void Engine::trigger0(float hz, float accent, float glideSeconds) {

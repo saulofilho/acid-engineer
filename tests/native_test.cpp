@@ -1,11 +1,13 @@
 // Native tests for the core. Renders the Squelch pattern and checks the
 // output, the sequencer timing and the filter, then the phase 2 voice:
-// poly and stealing, ADSR, the ladder, smoothing. Writes out/squelch.wav.
+// poly and stealing, ADSR, the ladder, smoothing; then the phase 3 Osc B
+// engines. Writes out/squelch.wav and out/oscb-*.wav.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
 #include "engine.h"
+#include "engines.h"
 
 using ae::Engine;
 
@@ -153,6 +155,81 @@ int main() {
     sm.setParam(ae::kFilterCutoff, 3000.f); render(sm, 32);
     const float mid = sm.cutoffNow(); render(sm, size_t(sr / 4));
     CHECK(mid < 1000.f && sm.cutoffNow() > 2900.f, "cutoff jump is smoothed (%g Hz after 32 samples, %g Hz after 250 ms)", mid, sm.cutoffNow());
+
+
+    // ---------- phase 3: Osc B engines ----------
+    const char* names[4] = {"wavetable", "harmonic", "granular", "modal"};
+    auto zc = [](const std::vector<float>& x, size_t a, size_t b) { int n = 0; for (size_t i = a + 1; i < b; ++i) n += (x[i - 1] < 0.f) != (x[i] < 0.f); return n; };
+    // An engine alone: Osc A off, filter open and flat, no drive.
+    auto alone = [&](int engine, float morph, float shape, float tune, int midi, size_t n) {
+        Engine o; o.init(sr);
+        o.setParam(ae::kOscLevel, 0.f); o.setParam(ae::kOscbLevel, 1.f); o.setParam(ae::kOscbEngine, float(engine));
+        o.setParam(ae::kOscbMorph, morph); o.setParam(ae::kOscbShape, shape); o.setParam(ae::kOscbTune, tune);
+        o.setParam(ae::kFilterCutoff, 12000.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+        o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f);
+        render(o, 64);  // let the level smoothing see the new settings
+        o.noteOn(midi); return render(o, n); };
+    Engine sawE; sawE.init(sr); sawE.setParam(ae::kFilterCutoff, 12000.f); sawE.setParam(ae::kFilterRes, 0.f);
+    sawE.setParam(ae::kFilterEnv, 0.f); sawE.setParam(ae::kAmpDrive, 0.f); sawE.noteOn(45);
+    auto sawOut = render(sawE, size_t(sr / 2));
+    const double sawRms = rmsOf(sawOut, 4800, size_t(sr / 2));
+
+    // 12. Every engine sounds alone, stays finite and near a saw's loudness.
+    for (int en = 0; en < 4; ++en) {
+        auto x = alone(en, .5f, en == ae::kEngModal ? .6f : .3f, 0.f, 45, size_t(sr / 2));
+        bool fin = true; float pk = 0.f; for (float v : x) { fin = fin && std::isfinite(v); pk = std::fmax(pk, std::fabs(v)); }
+        const double r = en == ae::kEngModal ? rmsOf(x, 0, 4800) : rmsOf(x, 4800, x.size());
+        CHECK(fin && pk <= .5f + 1e-4f, "%s: finite, in range (peak %g)", names[en], pk);
+        CHECK(r > sawRms * .3 && r < sawRms * 3.0, "%s: loudness near a saw (rms %.3f, saw %.3f)", names[en], r, sawRms);
+        char path[64]; std::snprintf(path, sizeof path, "out/oscb-%s.wav", names[en]);
+        writeWav(path, x, sr);
+    }
+
+    // 13. Mipmaps: the top level of the saw is a single sine; levels follow the pitch.
+    double dot = 0, nn = 0;
+    for (int i = 0; i < ae::kWtSize; ++i) { const double sv = std::sin(2.0 * 3.14159265358979 * i / ae::kWtSize), w = ae::wtSample(0, 0, ae::kWtLevels - 1, i); dot += sv * w; nn += w * w; }
+    CHECK(std::fabs(dot) / std::sqrt(nn * (ae::kWtSize / 2.0)) > .999, "top mipmap is one sine (correlation %.4f)", std::fabs(dot) / std::sqrt(nn * (ae::kWtSize / 2.0)));
+    CHECK(ae::wtLevelFor(55.f, 48000.f) == 1 && ae::wtLevelFor(5000.f, 48000.f) == 7, "mipmap level: 55 Hz -> %d (256 harmonics), 5 kHz -> %d (4)", ae::wtLevelFor(55.f, 48000.f), ae::wtLevelFor(5000.f, 48000.f));
+
+    // 14. Tune: +12 semitones doubles the pitch (dark harmonic, the fundamental leads).
+    auto t0 = alone(ae::kEngHarmonic, 0.f, 0.f, 0.f, 45, 9600), t12 = alone(ae::kEngHarmonic, 0.f, 0.f, 12.f, 45, 9600);
+    const double zr = double(zc(t12, 4800, 9600)) / zc(t0, 4800, 9600);
+    CHECK(std::fabs(zr - 2.0) < .1, "oscb.tune +12 doubles the pitch (zero-crossing ratio %.2f)", zr);
+
+    // 15. Harmonic: Bright tilts the spectrum up.
+    auto dark = alone(ae::kEngHarmonic, 0.f, 0.f, 0.f, 45, 9600), bright = alone(ae::kEngHarmonic, 1.f, 0.f, 0.f, 45, 9600);
+    CHECK(zc(bright, 4800, 9600) > zc(dark, 4800, 9600) * 3, "harmonic: Bright adds highs (zero crossings %d vs %d)", zc(bright, 4800, 9600), zc(dark, 4800, 9600));
+
+    // 16. Modal: a struck note rings out; Decay sets how long.
+    auto shortM = alone(ae::kEngModal, .5f, 0.f, 0.f, 45, size_t(sr)), longM = alone(ae::kEngModal, .5f, 1.f, 0.f, 45, size_t(sr));
+    const double s0 = rmsOf(shortM, 0, 4800), s1 = rmsOf(shortM, size_t(sr * .5), size_t(sr * .6));
+    const double l1 = rmsOf(longM, size_t(sr * .5), size_t(sr * .6));
+    CHECK(s1 < s0 * .01, "modal: short decay dies (%.4f at 0.5 s vs %.3f at the strike)", s1, s0);
+    CHECK(l1 > s1 * 20.0, "modal: long decay still rings at 0.5 s (%.4f vs %.5f)", l1, s1);
+
+    // 17. Granular: Position picks a different part of the source.
+    auto ga = alone(ae::kEngGranular, .05f, .3f, 0.f, 45, 24000), gi = alone(ae::kEngGranular, .5f, .3f, 0.f, 45, 24000);
+    CHECK(std::abs(zc(ga, 4800, 24000) - zc(gi, 4800, 24000)) > 40, "granular: position changes the sound (zero crossings %d vs %d)", zc(ga, 4800, 24000), zc(gi, 4800, 24000));
+
+    // 18. Switching engines mid-note fades the new one in (no click).
+    Engine sw; sw.init(sr); sw.setParam(ae::kOscLevel, 0.f); sw.setParam(ae::kOscbLevel, 1.f);
+    sw.setParam(ae::kOscbEngine, float(ae::kEngHarmonic)); sw.setParam(ae::kFilterCutoff, 12000.f); sw.setParam(ae::kFilterEnv, 0.f);
+    sw.setParam(ae::kFilterRes, 0.f); sw.setParam(ae::kAmpDrive, 0.f);
+    render(sw, 64); sw.noteOn(45);
+    auto pre = render(sw, 9600);
+    float dPre = 0.f; for (size_t i = 4801; i < 9600; ++i) dPre = std::fmax(dPre, std::fabs(pre[i] - pre[i - 1]));
+    sw.setParam(ae::kOscbEngine, float(ae::kEngWavetable));
+    auto post = render(sw, 2400);
+    float dPost = 0.f; for (size_t i = 1; i < 2400; ++i) dPost = std::fmax(dPost, std::fabs(post[i] - post[i - 1]));
+    CHECK(dPost < dPre * 3.f + 1e-3f, "engine switch fades in (max step %g vs %g)", dPost, dPre);
+
+    // 19. With Osc B at level 0 the phase 2 sound is unchanged (checked above by 1-11) and
+    //     Osc B adds to Osc A when both play.
+    Engine both; both.init(sr); both.setParam(ae::kOscbLevel, .8f); both.setParam(ae::kOscbTune, 7.f);
+    both.setParam(ae::kFilterCutoff, 12000.f); both.setParam(ae::kFilterEnv, 0.f); both.setParam(ae::kAmpDrive, 0.f);
+    render(both, 64); both.noteOn(45);
+    auto bo = render(both, 9600);
+    CHECK(rmsOf(bo, 4800, 9600) > sawRms * 1.1, "Osc A + Osc B is louder than Osc A alone (%.3f vs %.3f)", rmsOf(bo, 4800, 9600), sawRms);
 
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);

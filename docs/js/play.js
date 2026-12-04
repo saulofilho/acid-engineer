@@ -17,7 +17,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 2;
+const LIVE = engine instanceof StandInEngine ? 0 : 3;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -135,7 +135,22 @@ function persist(){ if (inPlugin) return; clearTimeout(saveT); saveT = setTimeou
 function set(id, v){
   state.v[id] = v; engine.setParam(id, v); views.get(id)?.update(v);
   if (id==="amp.drive") liveSkins.forEach(s=>paintSkin(s, skinFor(v)));
+  if (id in ENGINE_SWITCH) engineUI(id, v);
   persist();
+}
+// Parameters that depend on a choice: "only" hides a control unless the choice matches,
+// "labels" renames a knob for each choice (Osc B's Morph and Shape mean something else per engine).
+const ENGINE_SWITCH = {};
+table.forEach(p => {
+  for (const [dep] of Object.entries(p.only || {})) (ENGINE_SWITCH[dep] ||= []).push(p);
+  if (p.labels){ const dep = table.find(q=>q.module===p.module && q.type==="choice" && Object.keys(p.labels).every(k=>q.choices.includes(k))); if (dep) (ENGINE_SWITCH[dep.id] ||= []).push(p); }
+});
+function engineUI(dep, v){
+  for (const p of ENGINE_SWITCH[dep]){
+    const el = document.querySelector(`[data-param="${p.id}"]`); if (!el) continue;
+    if (p.only && p.only[dep] !== undefined) el.hidden = p.only[dep] !== v;
+    if (p.labels && p.labels[v]){ el.querySelector(".kl").textContent = p.labels[v]; el.setAttribute("aria-label", p.labels[v]); }
+  }
 }
 function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0})); }
 function snapshot(){ return {format:"acid-engineer-preset", version:1, name:state.name, params:{...state.v}, pattern:state.pattern.map(s=>({...s}))}; }

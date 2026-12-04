@@ -10,16 +10,18 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 2, voice.** The site and the full interface are built (phase 0), `/play/`
+**Phase 3a, engines.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
 Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
-ladder, with smoothed knobs.
+ladder, with smoothed knobs. Phase 3a adds Osc B to every voice with four engines: wavetable (built-in
+tables with FFT mipmaps), harmonic (additive), granular (on a source the core makes) and modal (struck
+resonators). The site has a Style picker (11 looks, each with its own face).
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
 grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
-and a How it works page. Next: phase 3 (engines).
+and a How it works page. Next: phase 3b (loading `.wav` files for wavetables and a sample engine).
 
-- [`core/`](core/): the C++ core (`engine.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
+- [`core/`](core/): the C++ core (`engine.h/.cpp`, the Osc B engines in `engines.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
 - [`plugin/`](plugin/): the JUCE processor and the WebView editor; [`CMakeLists.txt`](CMakeLists.txt) fetches JUCE 8.
 - [`tests/`](tests/): native tests and the WASM-vs-native equivalence test.
@@ -69,7 +71,7 @@ mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
 cp -R "build-plugin/AcidEngineer_artefacts/Release/VST3/ACID ENGINEER.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~/Library/Audio/Plug-Ins/Components/
 ```
- Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (re-run for phase 2), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+ Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (last run for phase 2; phase 3a not re-run yet), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 

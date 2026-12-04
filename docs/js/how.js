@@ -1,6 +1,6 @@
 // /how/ — How it works. Each section has a small demo: a drawing made from the same
 // formulas as core/engine.cpp, a control or two, and a Listen button played by the core.
-import {C, f1, lpDb, ladderDb, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion} from "./art.js";
+import {C, f1, lpDb, ladderDb, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion, rng32 as rng} from "./art.js";
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 
@@ -341,6 +341,137 @@ demo("voices", {
     return svg(`<text x="${x0}" y="16" class="ax">THREE KEYS HELD</text>${keys}${wires}${slots}
       <text x="${x0}" y="198" class="ax">${poly ? "POLY: ONE VOICE PER KEY (VOICE 1 STAYS WITH THE SEQUENCER)" : "MONO: ONE VOICE, THE LAST KEY WINS"}</text>`,
       H, poly ? "Poly: each of three keys gets its own voice" : "Mono: three keys share one voice, the last one sounds");
+  },
+});
+
+/* ---------- phase 3: the Osc B engines (core/engines.cpp) ---------- */
+// Osc B alone through an open filter, so the engine is what you hear.
+const soloB = (extra) => ({"osc.level":0, "oscb.level":.9, "filter.cutoff":7000, "filter.res":0, "filter.env":0, "amp.drive":0, ...extra});
+const frac = x => x - Math.floor(x);
+// Single cycles of the four tables, before band-limiting (t = frame position 0..1).
+const VOWELS = [[730,1090],[530,1840],[270,2290],[570,840],[300,870]];
+function vowelAt(p){ const a = Math.min(3, Math.floor(p)), t = p-a; return [VOWELS[a][0]+(VOWELS[a+1][0]-VOWELS[a][0])*t, VOWELS[a][1]+(VOWELS[a+1][1]-VOWELS[a][1])*t]; }
+function formantGain(n, f0, f1, f2){ const f=n*f0, d1=(f-f1)/(.35*f1+60), d2=(f-f2)/(.18*f2+80); return (Math.exp(-d1*d1)+.7*Math.exp(-d2*d2)+.04)/Math.sqrt(n); }
+function tableCycle(table, t, N=256){
+  const out = new Float64Array(N);
+  if (table==="vowel"){ const [f1v,f2v] = vowelAt(t*4); for (let n=1;n<=60;n++){ const a=formantGain(n,110,f1v,f2v); for (let i=0;i<N;i++) out[i]+=a*Math.sin(2*Math.PI*n*i/N); } }
+  else for (let i=0;i<N;i++){
+    const x=i/N;
+    if (table==="acid"){ const saw=1-2*x; out[i] = t<.5 ? saw+((x<.5?1:-1)-saw)*2*t : (x < .5-(t-.5)*.8 ? 1 : -1); }
+    else if (table==="fold") out[i] = Math.sin(Math.PI/2*Math.sin(2*Math.PI*x)*(1+7*t));
+    else { const s=x*(1+6*t); out[i] = 1-2*frac(s); }
+  }
+  return out;
+}
+// Keep harmonics 1..maxH (a DFT, as the core's FFT mipmaps do), then scale to peak 1.
+function bandlimit(x, maxH){
+  const N=x.length, y=new Float64Array(N);
+  for (let n=1;n<=maxH;n++){ let re=0, im=0; for (let i=0;i<N;i++){ re+=x[i]*Math.cos(2*Math.PI*n*i/N); im+=x[i]*Math.sin(2*Math.PI*n*i/N); }
+    for (let i=0;i<N;i++) y[i]+=2/N*(re*Math.cos(2*Math.PI*n*i/N)+im*Math.sin(2*Math.PI*n*i/N)); }
+  let pk=1e-9; for (const v of y) pk=Math.max(pk,Math.abs(v)); return y.map(v=>v/pk);
+}
+const MIX = (a,b,t) => a.map((v,i)=>v+(b[i]-v)*t);
+const cyclePts = (y, x0, x1, yc, amp) => [...y, y[0]].map((v,i)=>[x0+(x1-x0)*i/y.length, yc-v*amp]);
+const levelFor = hz => { let L=0; while (L<9 && (512>>L)*hz >= 24000) L++; return L; };
+
+/* ---------- 10 wavetable ---------- */
+demo("wavetable", {
+  tour: "wavetable",
+  controls: [{id:"table", label:"Table", choices:["acid","vowel","fold","sync"], value:"acid"},
+             {id:"m", label:"Morph", min:0, max:1, step:.01, value:.3}],
+  params: s => soloB({"oscb.engine":"wavetable", "oscb.table":s.table, "oscb.morph":s.m, "oscb.shape":0}),
+  listen: note(1.4),
+  draw: s => {
+    const F=8, frames=[]; for (let f=0;f<F;f++) frames.push(tableCycle(s.table, f/(F-1), 128));
+    let stack="";
+    for (let f=F-1; f>=0; f--){ const dx=f*12, dy=-f*13; stack += path(cyclePts(frames[f], 12+dx, 128+dx, 170+dy, 24), C.ink, 2, 'stroke-opacity=".35"'); }
+    const pos=s.m*(F-1), f0=Math.floor(Math.min(pos,F-2)), cur=MIX(frames[f0], frames[f0+1], pos-f0);
+    stack += path(cyclePts(cur, 12+pos*12, 128+pos*12, 170-pos*13, 24), C.violet, 4);
+    const full=tableCycle(s.table, s.m, 256);
+    const mip = [["A1",55],["A5",880],["A7",3520]].map(([lab,hz],k)=>{
+      const maxH = 512>>levelFor(hz), x0 = 236, y = 46+k*62;
+      return `<rect x="${x0}" y="${y-20}" width="174" height="40" fill="${C.paper}" stroke="${C.ink}" stroke-width="2"/>${path(cyclePts(bandlimit(full, Math.min(maxH,64)), x0+5, x0+169, y, 15), C.ink, 2.5)}
+        <text x="${x0}" y="${y+32}" class="ax">${lab} · ${maxH} HARMONICS</text>`; }).join("");
+    return svg(`<text x="10" y="16" class="ax">8 FRAMES, MORPH BETWEEN</text>${stack}<text x="236" y="14" class="ax">MIPMAPS</text>${mip}`,
+      H, `Wavetable ${s.table}: eight frames, morph at ${(+s.m).toFixed(2)}, and the band-limited copies for three notes`);
+  },
+});
+
+/* ---------- 11 harmonic ---------- */
+const partials = (bright, stretch, f0=110, max=48) => {
+  const tilt=-18+18*bright, B=.004*stretch*stretch, out=[];
+  for (let n=1;n<=max;n++){ const r=n*Math.sqrt(1+B*n*n); if (r*f0 >= 21600) break; out.push({n, r, a:Math.pow(n, tilt/6.0206)}); }
+  return out;
+};
+demo("harmonic", {
+  tour: "harmonic",
+  controls: [{id:"b", label:"Bright", min:0, max:1, step:.01, value:.6}, {id:"st", label:"Stretch", min:0, max:1, step:.01, value:0}],
+  params: s => soloB({"oscb.engine":"harmonic", "oscb.morph":s.b, "oscb.shape":s.st}),
+  listen: note(1.4),
+  draw: s => {
+    const ps = partials(s.b, s.st, 110), x0=14, x1=406, R=16, xs = r => x0+(x1-x0)*(r-.5)/R;
+    let grid="", bars="";
+    for (let n=1;n<=R;n++) grid += `<line x1="${f1(xs(n))}" y1="24" x2="${f1(xs(n))}" y2="112" stroke="${C.ink}" stroke-opacity=".25" stroke-dasharray="3 4"/>`;
+    for (const p of ps) if (p.r < R+.5) bars += `<rect x="${f1(xs(p.r)-5)}" y="${f1(112-86*p.a)}" width="10" height="${f1(86*p.a)}" fill="${p.n===1?C.pink:C.violet}" stroke="${C.ink}" stroke-width="2"/>`;
+    const N=300, y=new Float64Array(N); let pk=1e-9;
+    for (let i=0;i<N;i++){ for (const p of ps) y[i]+=p.a*Math.sin(2*Math.PI*p.r*2*i/N); pk=Math.max(pk,Math.abs(y[i])); }
+    const pts=[...y].map((v,i)=>[x0+(x1-x0)*i/(N-1), 170-v/pk*34]);
+    return svg(`<rect x="10" y="20" width="400" height="96" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${grid}${bars}
+      <text x="10" y="14" class="ax">PARTIALS 1–16 · DASHES: WHOLE MULTIPLES</text>
+      <rect x="10" y="132" width="400" height="76" fill="${C.ink}"/>${path(pts, C.yellow, 3)}<text x="16" y="146" class="ax" style="fill:${C.paper}">THE SUM, TWO CYCLES</text>`,
+      H, `Harmonic: ${ps.length} partials, bright ${(+s.b).toFixed(2)}, stretch ${(+s.st).toFixed(2)}`);
+  },
+});
+
+/* ---------- 12 granular ---------- */
+demo("granular", {
+  tour: "granular",
+  controls: [{id:"p", label:"Position", min:0, max:1, step:.01, value:.2}, {id:"g", label:"Grain", min:0, max:1, step:.01, value:.3}],
+  params: s => soloB({"oscb.engine":"granular", "oscb.morph":s.p, "oscb.shape":s.g}),
+  listen: note(1.8),
+  draw: s => {
+    const x0=10, x1=410, xs = sec => x0+(x1-x0)*sec/2, len = .025+.2*s.g, at = s.p*.97*2;
+    let src="";
+    for (let i=0;i<5;i++) src += `<rect x="${f1(xs(i*.4))}" y="26" width="${f1(xs(.4)-x0)}" height="60" fill="${[C.yellow,C.sky,C.pink,C.orange,C.green][i]}" stroke="${C.ink}" stroke-width="2"/><text x="${f1(xs(i*.4+.2))}" y="64" text-anchor="middle" class="big">${"aeiou"[i]}</text>`;
+    let grains=""; const r = rng(7);
+    for (let k=0;k<7;k++){ const c = at + (r()-.5)*.06 + len/2, w = xs(len)-x0, cx = xs(c), y = 150 - (k%3)*14;
+      const pts=[]; for (let i=0;i<=30;i++){ const u=i/30; pts.push([cx-w/2+w*u, y - 30*Math.sin(Math.PI*u)**2]); }
+      grains += path(pts, C.violet, 3); }
+    return svg(`<text x="10" y="16" class="ax">THE SOURCE: 2 S OF A, E, I, O, U AT 110 HZ</text>${src}
+      <line x1="${f1(xs(at))}" y1="20" x2="${f1(xs(at))}" y2="160" stroke="${C.pink}" stroke-width="3"/>${grains}
+      <text x="10" y="186" class="ax">GRAINS: ${Math.round(len*1000)} MS EACH · 35 PER SECOND · ~${Math.max(1,Math.round(35*len))} AT ONCE</text>
+      <text x="10" y="204" class="ax">EACH GRAIN IS READ FASTER OR SLOWER TO LAND ON YOUR NOTE</text>`,
+      H, `Granular: grains of ${Math.round(len*1000)} ms from ${(at).toFixed(2)} s into the source`);
+  },
+});
+
+/* ---------- 13 modal ---------- */
+const MEMBRANE = [1,1.594,2.136,2.296,2.653,2.918,3.156,3.501,3.6,3.652,4.06,4.154,4.601,4.832,4.903,5.131];
+const modeRatio = (i, m) => { const st=i+1, b=i===0?4.73:(i+1.5)*Math.PI, bar=(b/4.73)**2, mem=MEMBRANE[i];
+  return m<.5 ? Math.exp(Math.log(st)+(Math.log(bar)-Math.log(st))*m*2) : Math.exp(Math.log(bar)+(Math.log(mem)-Math.log(bar))*(m-.5)*2); };
+const MODAL_STEPS = [0,7,12,7,3,7,10,7,0,7,12,15,12,10,7,3].map((n,i)=>({n, g:1, a:i%4===0?1:0, s:0}));
+demo("modal", {
+  tour: "modal",
+  controls: [{id:"m", label:"Material", min:0, max:1, step:.01, value:.5}, {id:"d", label:"Decay", min:0, max:1, step:.01, value:.5}],
+  params: s => soloB({"oscb.engine":"modal", "oscb.morph":s.m, "oscb.shape":s.d, "seq.tempo":112, "amp.release":.6}),
+  listen: loopFor(MODAL_STEPS, 112, 1),
+  draw: s => {
+    const x0=10, x1=250, R=8, xs = r => x0+(x1-x0)*(r-.6)/(R-.6), t60 = .12*30**s.d;
+    let bars="";
+    for (let i=0;i<16;i++){ const r=modeRatio(i,s.m); if (r>R) break; const g=(i+1)**-.7*Math.abs(Math.sin(Math.PI*(i+1)*.3));
+      bars += `<rect x="${f1(xs(r)-4)}" y="${f1(150-110*g)}" width="8" height="${f1(110*g)}" fill="${i===0?C.pink:C.violet}" stroke="${C.ink}" stroke-width="2"/>`; }
+    const T = 4, ex0=270, ex1=410, ts = t => ex0+(ex1-ex0)*t/T;
+    let curves="";
+    [0,2,4].forEach((i,k)=>{ const r=modeRatio(i,s.m), tt=t60/(1+.45*(r-1)), pts=[]; for (let j=0;j<=60;j++){ const t=j/60*T; pts.push([ts(t), 150-110*Math.exp(-6.9*t/tt)]); }
+      curves += path(pts, [C.pink,C.violet,C.sky][k], 3); });
+    const mat = s.m<.25 ? "STRING" : s.m<.75 ? "BAR" : "MEMBRANE";
+    return svg(`<rect x="10" y="30" width="240" height="122" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${bars}
+      <text x="10" y="18" class="ax">MODES (×F0) · ${mat}</text>
+      <rect x="270" y="30" width="140" height="122" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${curves}
+      <text x="270" y="18" class="ax">RING-OUT, 0–4 S</text>
+      <text x="10" y="176" class="ax">FUNDAMENTAL RINGS ${t60.toFixed(2)} S (TO −60 DB)</text>
+      <text x="10" y="196" class="ax">HIGH MODES DIE SOONER · ACCENTS STRIKE HARDER</text>`,
+      H, `Modal: ${mat.toLowerCase()} modes, the fundamental rings ${t60.toFixed(2)} seconds`);
   },
 });
 
