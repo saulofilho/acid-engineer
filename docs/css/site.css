@@ -1,7 +1,7 @@
 /* ACID ENGINEER site — Fest patchwork identity (v0.4) */
 :root{
-  --ink:#16181F; --graphite:#2A2C33; --chalk:#E9EBF0; --paper:#F5F6F8; --yellow:#B9E87C; --red:#E87C7C; --violet:#AB7CE8;
-  --blue:#7CB9E8; --pink:#E87CB9; --green:#7CE8AB; --orange:#E8AB7C; --sky:#7CDDE8; --violet-text:#5E35A8;
+  --ink:#0C0F0A; --graphite:#1C1236; --chalk:#E9EBF0; --paper:#F5F6F8; --yellow:#FBFF12; --red:#FF004D; --violet:#9101F7;
+  --blue:#00C8FF; --pink:#F71B9C; --green:#40FF00; --orange:#FF5400; --sky:#41EAD4; --violet-text:#7A00D6;
 }
 *{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%}
