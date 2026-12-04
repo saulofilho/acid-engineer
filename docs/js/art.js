@@ -36,12 +36,21 @@ export function lpDb(f, fc, qDb, fs=48000){
   const nr=b0+b1*c1+b2*c2, ni=-(b1*s1+b2*s2), dr=a0+a1*c1+a2*c2, di=-(a1*s1+a2*s2);
   return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));
 }
+// 4-pole ladder magnitude in dB, as the core runs it: feedback k = 3.88·res/24,
+// input boost (1 + k/2), H = (1 + k/2) / ((1 + s/wc)^4 + k).
+export function ladderDb(f, fc, resDb){
+  const k = 3.88*resDb/24, w = f/fc, a = 1-w*w, b = 2*w;
+  const re = a*a - b*b + k, im = 2*a*b;
+  return 20*Math.log10((1+k/2)/Math.hypot(re, im));
+}
+/** Response of the selected filter model, in dB. */
+export const filterDb = (f, fc, res, model) => model==="ladder" ? ladderDb(f, fc, res) : lpDb(f, fc, res);
 // Mirrored response: passband = lips, roll-off lifts the corners, resonance peak = dimples.
-export function mouthD(fc, q){
+export function mouthD(fc, q, model){
   let d="";
   for (let i=0;i<=48;i++){
     const u=i/24-1, f=35*Math.pow(16000/35,Math.abs(u));
-    const db=Math.max(-34,Math.min(24,lpDb(f,fc,q)));
+    const db=Math.max(-34,Math.min(24,filterDb(f,fc,q,model)));
     d+=(i?"L":"M")+f1(120+u*62)+" "+f1(150+.55*db-12*u*u);
   }
   return d;
@@ -64,7 +73,7 @@ export const ICON = {
 const ICON_NAMES = Object.keys(ICON);
 
 /* ---------- the face (viewBox 0 0 240 240) ---------- */
-export function faceInner({fc=420,q=14,mood="idle",live=false}={}){
+export function faceInner({fc=420,q=14,mood="idle",live=false,model="2-pole"}={}){
   const skin = mood==="drive" ? C.orange : C.yellow, acc = mood==="accent";
   const spk=(cx,cy)=>`<path transform="translate(${cx-27} ${cy-27}) scale(.54)" d="${SPARK}" fill="${INK}"/>`;
   const cheeks = (mood==="grin"||acc) ? `<ellipse cx="58" cy="140" rx="15" ry="9" fill="${C.pink}"/><ellipse cx="182" cy="140" rx="15" ry="9" fill="${C.pink}"/>` : "";
@@ -74,7 +83,7 @@ export function faceInner({fc=420,q=14,mood="idle",live=false}={}){
     <circle class="skin" cx="120" cy="120" r="100" fill="${skin}" stroke="${INK}" stroke-width="8"/>${cheeks}
     <g class="eyesN"${acc?' style="display:none"':""}><rect x="80" y="58" width="22" height="54" rx="11" fill="${INK}"/><rect x="138" y="58" width="22" height="54" rx="11" fill="${INK}"/><circle cx="88" cy="70" r="4.5" fill="${C.paper}"/><circle cx="146" cy="70" r="4.5" fill="${C.paper}"/></g>
     <g class="eyesS"${acc?"":' style="display:none"'}>${spk(91,84)}${spk(149,84)}</g>
-    <path class="mouth" d="${mouthD(fc,q)}" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${sweat}
+    <path class="mouth" d="${mouthD(fc,q,model)}" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${sweat}
   </g>`;
 }
 

@@ -92,9 +92,44 @@
       <div class="htext">
         <p>The sequencer is a ring of 16 steps, each a sixteenth note. A step has a note, a gate (play or rest), accent and slide. At 128 bpm one step lasts 60 / 128 / 4 = 0.117 s, and the ring comes round every 1.9 s.</p>
         <p>Everything above happens on every step: the oscillator gets a pitch, the envelope fires, accent and slide change how. That is the whole acid voice.</p>
-        <p class="mono small">Next, with phase 2: several voices, ADSR envelopes and a ladder filter. This page grows with each phase.</p>
+        <p class="mono small">That was phase 1. Phase 2 adds the sections below: a second filter, an ADSR amplifier and more voices.</p>
       </div>
       <div class="card demo" data-demo="seq"></div>
+    </div>
+  </section>
+  <section class="hsec" id="ladder" aria-labelledby="h-ladder">
+    <div class="sechead"><span class="no">07</span><h2 id="h-ladder">Ladder: four poles</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>The 2-pole filter above turns the highs down by 12 dB for every octave past the cutoff. A <b>ladder</b> chains four simple one-pole filters, so it falls twice as steeply, 24 dB per octave: darker and rounder.</p>
+        <p>Its resonance is <b>feedback</b>: the output is fed back, upside down, into the input. Near the top the loop rings on its own at the cutoff. In the core the feedback passes a soft clipper, so it sings instead of blowing up, and the input is boosted a little so the bass does not vanish as resonance rises.</p>
+        <p class="mono small">In the core: four TPT one-pole stages with the feedback solved in the same sample (zero-delay feedback), k = 3.88 × res / 24.</p>
+      </div>
+      <div class="card demo" data-demo="ladder"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="adsr" aria-labelledby="h-adsr">
+    <div class="sechead"><span class="no">08</span><h2 id="h-adsr">ADSR: the shape of a note</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>The amplifier's level follows an envelope with four stages. <b>Attack</b>: the time to rise from silence to full level. <b>Decay</b>: the fall that follows. <b>Sustain</b>: the level held while the key stays down (a level, not a time). <b>Release</b>: the fade after the key is let go.</p>
+        <p>A plucked bass is a short attack, sustain at 1 and a short release; a pad is a slow attack and a long release. Each voice has its own envelope, and a new note starts from wherever the level is, so retriggers never click.</p>
+        <p class="mono small">In the core: a straight-line attack, then exponential decay and release with time constants of decay / 3 and release / 3.</p>
+      </div>
+      <div class="card demo" data-demo="adsr"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="voices" aria-labelledby="h-voices">
+    <div class="sechead"><span class="no">09</span><h2 id="h-voices">Voices: mono and poly</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A <b>voice</b> is one full copy of the sound path: oscillator, filter, filter envelope, drive and amplifier. One voice plays one note.</p>
+        <p><b>Mono</b> keeps a single voice: a new key takes the pitch over (gliding when you hold the old one), which is how bass lines work. <b>Poly</b> gives every key its own voice. The core has 16: the sequencer keeps one, the keys share 15.</p>
+        <p>Ask for a 16th key and the oldest voice is <b>stolen</b>: it fades out over 2 ms (a cut would click) and starts the new note. Voices that are only releasing go first.</p>
+      </div>
+      <div class="card demo" data-demo="voices"></div>
     </div>
   </section>
 </main>

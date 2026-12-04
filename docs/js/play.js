@@ -16,6 +16,8 @@ const inPlugin = PluginEngine.supported();
 const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
+// Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
+const LIVE = engine instanceof StandInEngine ? 0 : 2;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -31,7 +33,7 @@ function fmt(p,v){
   switch (p.unit){
     case "Hz": return v>=1000 ? (v/1000).toFixed(2)+" kHz" : (v<10 ? v.toFixed(2) : Math.round(v))+" Hz";
     case "dB": return v.toFixed(1)+" dB";
-    case "s": return v.toFixed(2)+" s";
+    case "s": return v<.1 ? Math.round(v*1000)+" ms" : v.toFixed(2)+" s";
     case "st": return (v>0?"+":"")+Math.round(v)+" st";
     case "bpm": return Math.round(v)+" bpm";
     default: return v.toFixed(2);
@@ -48,7 +50,7 @@ function arcD(n){
   return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${f1(x1)} ${f1(y1)}`;
 }
 function knob(p, i){
-  const live = p.phase===0, el = document.createElement("div");
+  const live = p.phase<=LIVE, el = document.createElement("div");
   el.className = "knob"+(live?"":" off"); el.dataset.param = p.id;
   el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="${arcD(1)}" fill="none" stroke="${C.ink}" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
@@ -87,7 +89,8 @@ function knob(p, i){
 function choice(p){
   const el = document.createElement("div");
   el.className = "seg"; el.dataset.param = p.id; el.setAttribute("role","group"); el.setAttribute("aria-label", p.label);
-  el.innerHTML = `<span class="kl">${p.label}</span><div>${p.choices.map(c=>`<button type="button" data-v="${c}">${c}</button>`).join("")}</div>`;
+  const off = p.phase>LIVE ? ` disabled title="Arrives in phase ${p.phase}"` : "";
+  el.innerHTML = `<span class="kl">${p.label}</span><div>${p.choices.map(c=>`<button type="button" data-v="${c}"${off}>${c}</button>`).join("")}</div>`;
   const btns = [...el.querySelectorAll("button")];
   btns.forEach(b => b.addEventListener("click", () => set(p.id, b.dataset.v)));
   views.set(p.id, {update(v){ btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v===v))); }});
@@ -110,7 +113,7 @@ function moduleHead(el, kind, pair, seed){
 }
 let ki = 0;
 MODULES.forEach((m, mi) => {
-  const ps = table.filter(p=>p.module===m.id), phase = Math.max(...ps.map(p=>p.phase));
+  const ps = table.filter(p=>p.module===m.id), top = Math.max(...ps.map(p=>p.phase)), phase = top>LIVE ? top : 0;
   const sec = document.createElement("section");
   sec.className = "mod"+(phase?" later":""); sec.setAttribute("aria-label", m.title);
   sec.innerHTML = `<div class="mh"><h2>${m.title}</h2><span class="tag${phase?"":" live"}">${phase?`Phase ${phase}`:"Live"}</span></div><div class="mb"></div>`;
@@ -253,8 +256,9 @@ const LOW = 36, HIGH = 60, keyEls = new Map();
   ["pointerup","pointercancel"].forEach(t => kbd.addEventListener(t, e => release(e.pointerId)));
 })();
 let notesPlayed = 0;
-function keyOn(m){ notesPlayed++; keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
-function keyOff(m){ keyEls.get(m)?.classList.remove("down"); engine.noteOff(m); }
+const keysDown = new Set();
+function keyOn(m){ notesPlayed++; keysDown.add(m); keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
+function keyOff(m){ keysDown.delete(m); keyEls.get(m)?.classList.remove("down"); engine.noteOff(m); }
 const KEYMAP = "awsedftgyhujk";
 let octave = 36;
 const typed = new Map();
@@ -300,9 +304,10 @@ function frame(t){
     if (q.acc){ faceHit(liveFaces); flip(stripTiles,4); }
     else if (q.i%4===0) flip(stripTiles,1);
   }
-  const fc = engine.cutoffNow(), d = mouthD(fc, state.v["filter.res"]);
+  const fc = engine.cutoffNow(), d = mouthD(fc, state.v["filter.res"], state.v["filter.model"]);
   liveMouths.forEach(m=>m.setAttribute("d", d));
-  readout.textContent = fmt(P.get("filter.cutoff"), fc);
+  const nv = engine.voices?.() ?? 0;
+  readout.textContent = fmt(P.get("filter.cutoff"), fc) + ` · voices sounding: ${nv}`;
   const W=cv.width, H=cv.height;
   g2.fillStyle=C.ink; g2.fillRect(0,0,W,H);
   g2.strokeStyle=C.yellow; g2.lineWidth=4; g2.beginPath();
@@ -317,7 +322,7 @@ function frame(t){
 requestAnimationFrame(frame);
 
 /* ---------- guided tour ---------- */
-const tourApi = {get:id=>state.v[id], playing:()=>engine.playing, pattern:()=>state.pattern, notes:()=>notesPlayed};
+const tourApi = {get:id=>state.v[id], playing:()=>engine.playing, pattern:()=>state.pattern, notes:()=>notesPlayed, held:()=>keysDown.size};
 const tourBtn = $("#tourBtn");
 const tourLabel = () => { const i = savedStep(); tourBtn.textContent = i ? `Resume tour (${i+1})` : "Guided tour"; };
 tourLabel();

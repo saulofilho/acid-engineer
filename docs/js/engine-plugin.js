@@ -2,7 +2,7 @@
 // talks to the AudioProcessor through window.__JUCE__.backend events.
 // Same engine interface as engine.js and engine-wasm.js.
 //   page -> plugin: event "ae" {type: param | step | note | play | stop | name | hello}
-//   plugin -> page: event "tele" {fc, steps:[{i,acc}], scope:[...], params?:{changed}}
+//   plugin -> page: event "tele" {fc, voices, steps:[{i,acc}], scope:[...], params?:{changed}}
 //                   event "state" {name, params, pattern, playing}
 export class PluginEngine {
   static supported(){ return !!(window.__JUCE__ && window.__JUCE__.backend); }
@@ -16,7 +16,7 @@ export class PluginEngine {
     this.scopeBuf = null; this.onHostParam = null; this.onHostState = null;
     this.backend = window.__JUCE__.backend;
     this.backend.addEventListener("tele", m => {
-      this.fc = m.fc;
+      this.fc = m.fc; this.nVoices = m.voices || 0;
       if (m.steps) this.events.push(...m.steps);
       if (m.scope) this.scopeBuf = m.scope;
       if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
@@ -55,6 +55,7 @@ export class PluginEngine {
   stop(){ this.playing = false; this._send({type:"stop"}); this.events.length = 0; }
   poll(){ const out = this.events; this.events = []; return out; }
   cutoffNow(){ return this.fc; }
+  voices(){ return this.nVoices || 0; }
   scope(buf){
     if (!this.scopeBuf) return false;
     const n = Math.min(buf.length, this.scopeBuf.length);

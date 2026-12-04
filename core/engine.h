@@ -2,9 +2,13 @@
 // No dependencies, no allocation, no exceptions: the same code compiles
 // natively and to WebAssembly.
 //
-// Phase 1 voice: one mono acid voice. PolyBLEP saw/square, an RBJ lowpass
-// (the same response the UI draws as the face's mouth), a tanh drive, an
-// exponential filter envelope, accent and slide, and the 16-step sequencer.
+// Phase 2 voice: up to 16 voices. Each has PolyBLEP saw/square, an
+// exponential filter envelope, a filter (the 2-pole RBJ lowpass the face
+// draws, or a 4-pole ladder), a tanh drive and an ADSR amplifier.
+// The sequencer always plays voice 0, mono, with accent and slide. The keys
+// share voice 0 in mono mode (legato glide, as before) or get voices 1..15 in
+// poly mode, where the oldest voice is stolen with a short fade.
+// Knob moves are smoothed so they never click.
 #pragma once
 #include <cstdint>
 #include "params.gen.h"
@@ -13,12 +17,62 @@ namespace ae {
 
 constexpr int kSteps = 16;
 constexpr int kMaxHeld = 16;
+constexpr int kVoices = 16;
 
 struct Step {
     int note = 0;         // semitones over A1 (55 Hz), 0..24
     bool gate = false;
     bool accent = false;
     bool slide = false;
+};
+
+// Values every voice reads, smoothed at control rate.
+struct Shared {
+    float sr = 48000.f;
+    float cutoff = 420.f, res = 16.f, driveK = 1.f, driveNorm = 1.f;
+    bool ladder = false, square = false;
+    float attack = .003f, decay = .3f, sustain = 1.f, release = .036f;
+};
+
+class Voice {
+public:
+    enum Stage : uint8_t { kIdle, kAttack, kDecay, kRelease };
+
+    void start(float hz, float peak, float accent, float envMod, float envDecay, const Shared& g);
+    void glide(float hz, int samples);       // legato: only the pitch moves
+    void release(const Shared& g);
+    void steal(float hz, float peak, float accent, float envMod, float envDecay, int midi, uint32_t order, const Shared& g);
+    void updateFilter(const Shared& g);
+    float render(const Shared& g);           // one sample
+    bool active() const { return stage_ != kIdle || fade_ > 0; }
+    bool releasing() const { return stage_ == kRelease; }
+    float cutoffNow() const { return fc_; }
+
+    int midi = -1;          // key that owns it (poly), -1 for none
+    uint32_t order = 0;     // start order, for stealing the oldest
+
+private:
+    void ampFor(const Shared& g);
+
+    // oscillator and glide
+    double phase_ = 0.0;
+    float hz_ = 55.f, glideFrom_ = 55.f, glideTo_ = 55.f;
+    int glideLeft_ = 0, glideLen_ = 0;
+
+    // ADSR amplifier
+    Stage stage_ = kIdle;
+    float amp_ = 0.f, peak_ = 0.f, attackInc_ = 0.f, decayCoef_ = 0.f, releaseCoef_ = 0.f;
+
+    // steal: fade out, then start the pending note
+    int fade_ = 0, fadeLen_ = 1;
+    float pHz_ = 0.f, pPeak_ = 0.f, pAccent_ = 0.f, pEnv_ = 0.f, pDecay_ = 0.f;
+
+    // filter envelope: fc = cutoff + delta * exp(-t / tau)
+    float envDelta_ = 0.f, envTau_ = .1f, envT_ = 1e9f, fc_ = 420.f;
+    // 2-pole RBJ lowpass (transposed direct form II)
+    float b0_ = 0.f, b1_ = 0.f, b2_ = 0.f, a1_ = 0.f, a2_ = 0.f, z1_ = 0.f, z2_ = 0.f;
+    // 4-pole ladder (zero-delay feedback, one-pole TPT stages)
+    float G_ = 0.f, beta_ = 1.f, k_ = 0.f, s_[4] = {};
 };
 
 class Engine {
@@ -31,6 +85,7 @@ public:
 
     void noteOn(int midi);
     void noteOff(int midi);
+    void allNotesOff();
     void play();
     void stop();
     bool playing() const { return playing_; }
@@ -39,37 +94,30 @@ public:
     void process(float* out, int n);
 
     // Telemetry for the UI.
-    float cutoffNow() const { return fc_; }
+    float cutoffNow() const { return v_[lastVoice_].cutoffNow(); }
+    int activeVoices() const;
     uint32_t stepCount() const { return stepCount_; }  // grows by one per sequencer step
     int lastStep() const { return lastStep_; }
     bool lastAccent() const { return lastAccent_; }
 
 private:
     float hzForSemis(float semisOverA1) const;
-    void trigger(float hz, float accent, float glideSeconds);
-    void release();
+    float peakFor(float accent) const { return (.55f + .45f * accent) * p_[kOscLevel]; }
+    void trigger0(float hz, float accent, float glideSeconds);   // voice 0 (sequencer, mono keys)
     void startStep();
-    void updateFilter();
+    void smooth(bool jump);
+    bool poly() const { return p_[kVoiceMode] >= .5f; }
 
-    float sr_ = 48000.f;
     float p_[kParamCount] = {};
     Step pattern_[kSteps] = {};
-
-    // oscillator and glide
-    double phase_ = 0.0;
-    float hz_ = 55.f, glideFrom_ = 55.f, glideTo_ = 55.f;
-    int glideLeft_ = 0, glideLen_ = 0;
-
-    // amplifier (one-pole toward a target, like Web Audio's setTargetAtTime)
-    float amp_ = 0.f, ampTarget_ = 0.f, ampCoef_ = 0.f;
-
-    // filter envelope and biquad (transposed direct form II)
-    float envBase_ = 420.f, envPeak_ = 420.f, envTau_ = .1f, envT_ = 1e9f, fc_ = 420.f;
-    float b0_ = 0.f, b1_ = 0.f, b2_ = 0.f, a1_ = 0.f, a2_ = 0.f, z1_ = 0.f, z2_ = 0.f;
+    Shared g_;
+    Voice v_[kVoices];
+    int lastVoice_ = 0;
+    uint32_t order_ = 0;
+    float volume_ = .35f;      // smoothed per sample
+    float smoothCoef_ = 0.f;   // control-rate smoothing pole
+    float volCoef_ = 0.f;      // per-sample smoothing pole for the volume
     int ctrl_ = 0;
-
-    // drive
-    float driveK_ = 1.f, driveNorm_ = 1.f;
 
     // sequencer
     bool playing_ = false, prevSlide_ = false, lastAccent_ = false;
@@ -77,7 +125,7 @@ private:
     int step_ = 0, lastStep_ = -1;
     uint32_t stepCount_ = 0;
 
-    // held keys, last one sounds (mono, legato glide)
+    // held keys in mono mode, last one sounds (legato glide)
     int held_[kMaxHeld] = {};
     int heldN_ = 0;
 };

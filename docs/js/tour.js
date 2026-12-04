@@ -6,6 +6,7 @@
 //   api.playing()    is the sequencer running
 //   api.pattern()    the 16 steps [{n,g,a,s}]
 //   api.notes()      how many notes were played on the keys so far
+//   api.held()       how many keys are held down right now
 
 const KEY = "acid-engineer/tour";
 const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
@@ -39,9 +40,9 @@ export const CHAPTERS = [{
     { id:"env", at:P("filter.env"), title:"Env mod: the sweep",
       text:"On every note an envelope pushes the cutoff up and lets it fall back. Env mod is how far it pushes.",
       task:"Turn Env mod above 0.85.", done:a=>a.get("filter.env")>.85 },
-    { id:"decay", at:P("filter.decay"), title:"Decay: how fast it falls",
-      text:"Decay is how long the sweep takes to fall back. Short is a pluck, long is a wah.",
-      task:"Make Decay shorter than 0.15 s.", done:a=>a.get("filter.decay")<.15 },
+    { id:"decay", at:P("filter.decay"), title:"Env decay: how fast it falls",
+      text:"Env decay is how long the sweep takes to fall back. Short is a pluck, long is a wah.",
+      task:"Make Env decay shorter than 0.15 s.", done:a=>a.get("filter.decay")<.15 },
     { id:"wave", at:P("osc.wave"), title:"Saw or square",
       text:"The oscillator makes the raw tone. A saw has every harmonic; a square has only the odd ones, so it sounds hollower.",
       task:"Switch the wave to square.", done:a=>a.get("osc.wave")==="square" },
@@ -58,7 +59,32 @@ export const CHAPTERS = [{
       text:"The same voice plays from the keys. Notes glide into each other when you hold one key and press the next.",
       task:"Play a note on the keys, or press A on your computer keyboard.", done:(a,s)=>a.notes()>s.notes },
     { id:"end", at:"#rack", title:"That is the whole acid voice",
-      text:"Oscillator, filter, envelope, accent, slide and drive: everything a classic acid line is made of. The next chapters arrive with phase 2 (voices, ADSR, ladder filter)." },
+      text:"Oscillator, filter, envelope, accent, slide and drive: everything a classic acid line is made of. Next chapter: shaping notes and playing chords." },
+  ]}, {
+  id:"shape", title:"Shape and voices", steps: [
+    { id:"model", at:P("filter.model"), title:"A second filter: the ladder",
+      text:"The 2-pole filter cuts 12 dB per octave. The ladder chains four poles, 24 dB per octave, with its feedback squeezed by a soft clipper: rounder, darker, and it sings at high resonance. The mouth changes shape too.",
+      task:"Switch Model to ladder.", done:a=>a.get("filter.model")==="ladder" },
+    { id:"ladder-res", at:P("filter.res"), title:"Make it sing",
+      text:"Near the top of Res the ladder rings at the cutoff by itself. Keep the loop playing and listen to the whistle on each note.",
+      task:"Turn Res above 22 dB.", done:a=>a.get("filter.res")>22 },
+    { id:"attack", at:P("amp.attack"), title:"Attack: how a note starts",
+      text:"The amplifier now has an ADSR envelope: Attack, Decay, Sustain, Release. Attack is the time from silence to full level. Short is a click of a start, long is a swell.",
+      task:"Turn Attack above 0.08 s.", done:a=>a.get("amp.attack")>.08 },
+    { id:"sustain", at:P("amp.sustain"), title:"Decay and Sustain",
+      text:"After the attack the level falls (Decay) to the level it holds while the key is down (Sustain). At 1 there is no fall at all, which is the classic acid setting.",
+      task:"Turn Sustain below 0.3.", done:a=>a.get("amp.sustain")<.3 },
+    { id:"release", at:P("amp.release"), title:"Release: the tail",
+      text:"Release is how long a note takes to fade once the key or the step lets go. Long releases let notes overlap into a wash.",
+      task:"Turn Release above 0.4 s.", done:a=>a.get("amp.release")>.4 },
+    { id:"poly", at:P("voice.mode"), title:"Mono or poly",
+      text:"Mono plays one note at a time and glides between held keys, like a bass synth. Poly gives each key its own voice, up to 15 on the keys; the sequencer keeps its own.",
+      task:"Switch Voices to poly.", done:a=>a.get("voice.mode")==="poly" },
+    { id:"chord", at:"#kbd", title:"Play a chord",
+      text:"Each voice has its own oscillator, filter envelope and amplifier. When you ask for more voices than there are, the oldest one fades out in 2 ms and is reused.",
+      task:"Hold three keys at once (A, D and G on your computer keyboard make a chord).", done:a=>a.held()>=3 },
+    { id:"shape-end", at:"#rack", title:"That is phase 2",
+      text:"Two filters, an ADSR on every voice, mono or poly. Set Attack, Sustain and Release back (double-click a knob for its default) to return to the acid sound. The next chapters arrive with the engines of phase 3." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

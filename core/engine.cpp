@@ -6,7 +6,9 @@ namespace {
 
 constexpr float kBaseHz = 55.f;  // A1 = step note 0
 constexpr double kPi = 3.14159265358979323846;
-constexpr int kControlRate = 16;  // samples between filter coefficient updates
+constexpr int kControlRate = 16;  // samples between filter / smoothing updates
+constexpr float kStealFade = .002f;  // seconds a stolen voice takes to fade out
+constexpr float kSmoothTime = .02f;  // knob smoothing time constant
 
 // PolyBLEP correction for a discontinuity at phase 0 (t in [0,1), dt = hz/sr).
 inline float polyblep(double t, double dt) {
@@ -17,27 +19,161 @@ inline float polyblep(double t, double dt) {
 // Per-sample coefficient for a one-pole approach with time constant tau.
 inline float poleFor(float tau, float sr) { return std::exp(-1.f / (tau * sr)); }
 inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+// Cheap tanh for the ladder's feedback path (exact enough, monotonic, ±1 beyond ±3).
+inline float softClip(float x) {
+    if (x > 3.f) return 1.f;
+    if (x < -3.f) return -1.f;
+    const float x2 = x * x;
+    return x * (27.f + x2) / (27.f + 9.f * x2);
+}
 
 }  // namespace
 
+/* ---------------- voice ---------------- */
+
+void Voice::start(float hz, float peak, float accent, float envMod, float envDecay, const Shared& g) {
+    hz_ = hz;
+    glideLeft_ = 0;
+    fade_ = 0;
+    peak_ = peak;
+    stage_ = kAttack;          // from the current level, so a retrigger never clicks
+    const float base = g.cutoff;
+    envDelta_ = std::fmin(16000.f, base * std::pow(2.f, envMod * 5.f + accent * 1.6f)) - base;
+    envTau_ = std::fmax(.02f, envDecay * (accent > 0.f ? .6f : 1.f)) / 3.f;
+    envT_ = 0.f;
+    updateFilter(g);
+}
+
+void Voice::glide(float hz, int samples) {
+    glideFrom_ = hz_;
+    glideTo_ = hz;
+    glideLen_ = glideLeft_ = samples > 0 ? samples : 1;
+}
+
+void Voice::release(const Shared& g) {
+    if (stage_ == kIdle) return;
+    stage_ = kRelease;
+    releaseCoef_ = poleFor(std::fmax(.001f, g.release / 3.f), g.sr);
+}
+
+void Voice::steal(float hz, float peak, float accent, float envMod, float envDecay, int key, uint32_t ord, const Shared& g) {
+    midi = key;
+    order = ord;
+    if (!active() || amp_ < 1e-4f) { start(hz, peak, accent, envMod, envDecay, g); return; }
+    pHz_ = hz; pPeak_ = peak; pAccent_ = accent; pEnv_ = envMod; pDecay_ = envDecay;
+    fadeLen_ = fade_ = int(kStealFade * g.sr) > 0 ? int(kStealFade * g.sr) : 1;
+}
+
+void Voice::updateFilter(const Shared& g) {
+    fc_ = g.cutoff + envDelta_ * std::exp(-envT_ / envTau_);
+    const float fc = clampf(fc_, 20.f, g.sr * .45f);
+    if (g.ladder) {
+        const float wc = std::tan(float(kPi) * fc / g.sr);
+        G_ = wc / (1.f + wc);
+        beta_ = 1.f / (1.f + wc);
+        k_ = 3.88f * g.res / 24.f;      // 0..24 dB -> feedback 0..3.88 (rings near the top)
+    } else {
+        const double w0 = 2.0 * kPi * fc / g.sr;
+        const double q = std::pow(10.0, g.res / 20.0);  // Web Audio lowpass Q is in dB
+        const double cw = std::cos(w0), alpha = std::sin(w0) / (2.0 * q), a0 = 1.0 + alpha;
+        b0_ = float((1.0 - cw) / 2.0 / a0);
+        b1_ = float((1.0 - cw) / a0);
+        b2_ = b0_;
+        a1_ = float(-2.0 * cw / a0);
+        a2_ = float((1.0 - alpha) / a0);
+    }
+    ampFor(g);
+}
+
+// ADSR coefficients follow the knobs while a note sounds.
+void Voice::ampFor(const Shared& g) {
+    attackInc_ = peak_ / std::fmax(1.f, g.attack * g.sr);
+    decayCoef_ = poleFor(std::fmax(.001f, g.decay / 3.f), g.sr);
+    if (stage_ == kRelease) releaseCoef_ = poleFor(std::fmax(.001f, g.release / 3.f), g.sr);
+}
+
+float Voice::render(const Shared& g) {
+    envT_ += 1.f / g.sr;
+    if (!active()) return 0.f;
+    if (glideLeft_ > 0) {
+        const float t = 1.f - float(glideLeft_) / float(glideLen_);
+        hz_ = glideFrom_ * std::pow(glideTo_ / glideFrom_, t);
+        if (--glideLeft_ == 0) hz_ = glideTo_;
+    }
+
+    const double dt = hz_ / g.sr;
+    float x;
+    if (g.square) {
+        double t2 = phase_ + .5; if (t2 >= 1.0) t2 -= 1.0;
+        x = (phase_ < .5 ? 1.f : -1.f) + polyblep(phase_, dt) - polyblep(t2, dt);
+    } else {
+        x = float(2.0 * phase_ - 1.0) - polyblep(phase_, dt);
+    }
+    phase_ += dt; if (phase_ >= 1.0) phase_ -= 1.0;
+
+    float y;
+    if (g.ladder) {
+        // y4 = G^4 u + S, with S from the stage states; solve for u, then saturate it.
+        const float G = G_, b = beta_;
+        const float S = G * G * G * b * s_[0] + G * G * b * s_[1] + G * b * s_[2] + b * s_[3];
+        const float G4 = G * G * G * G;
+        float u = softClip(((1.f + .5f * k_) * x - k_ * S) / (1.f + k_ * G4));
+        for (float& s : s_) { const float v = (u - s) * G; u = v + s; s = u + v; }
+        y = u;
+    } else {
+        y = b0_ * x + z1_;
+        z1_ = b1_ * x - a1_ * y + z2_;
+        z2_ = b2_ * x - a2_ * y;
+    }
+    const float shaped = std::tanh(g.driveK * y) * g.driveNorm;
+
+    switch (stage_) {
+        case kAttack:
+            amp_ += attackInc_;
+            if (amp_ >= peak_) { amp_ = peak_; stage_ = kDecay; }
+            break;
+        case kDecay: {
+            const float s = g.sustain * peak_;
+            amp_ = s + (amp_ - s) * decayCoef_;
+            break;
+        }
+        case kRelease:
+            amp_ *= releaseCoef_;
+            if (amp_ < 1e-5f) { amp_ = 0.f; stage_ = kIdle; }
+            break;
+        case kIdle: break;
+    }
+    float outv = shaped * amp_;
+    if (fade_ > 0) {
+        outv *= float(fade_) / float(fadeLen_);
+        if (--fade_ == 0) { amp_ = 0.f; start(pHz_, pPeak_, pAccent_, pEnv_, pDecay_, g); }
+    }
+    return outv;
+}
+
+/* ---------------- engine ---------------- */
+
 void Engine::init(float sampleRate) {
     *this = Engine{};
-    sr_ = sampleRate;
+    g_.sr = sampleRate;
     for (int i = 0; i < kParamCount; ++i) setParam(i, kParams[i].def);
-    fc_ = envBase_ = envPeak_ = p_[kFilterCutoff];
-    ampCoef_ = poleFor(.012f, sr_);
-    updateFilter();
+    smoothCoef_ = std::exp(-float(kControlRate) / (kSmoothTime * sampleRate));
+    volCoef_ = poleFor(.01f, sampleRate);
+    smooth(true);
+    volume_ = .5f * p_[kAmpVolume];
+    for (Voice& v : v_) v.updateFilter(g_);
 }
 
 void Engine::setParam(int index, float value) {
     if (index < 0 || index >= kParamCount) return;
     const ParamInfo& d = kParams[index];
+    const float before = p_[index];
     p_[index] = clampf(value, d.min, d.max);
-    if (index == kAmpDrive) {
-        driveK_ = 1.f + p_[index] * 24.f;
-        driveNorm_ = 1.f / std::tanh(driveK_);
-    } else if (index == kFilterCutoff) {
-        envBase_ = p_[index];  // the envelope settles on the new cutoff
+    if (index == kVoiceMode && (before >= .5f) != (p_[index] >= .5f)) {
+        // Switching mono <-> poly lets go of every key.
+        heldN_ = 0;
+        for (int i = 1; i < kVoices; ++i) { v_[i].release(g_); v_[i].midi = -1; }
+        if (!playing_) v_[0].release(g_);
     }
 }
 
@@ -51,44 +187,78 @@ float Engine::hzForSemis(float semis) const {
     return kBaseHz * std::pow(2.f, (semis + p_[kOscTune]) / 12.f);
 }
 
-void Engine::trigger(float hz, float accent, float glideSeconds) {
-    if (glideSeconds > 0.f) {  // legato: only the pitch moves
-        glideFrom_ = hz_;
-        glideTo_ = hz;
-        glideLen_ = glideLeft_ = int(glideSeconds * sr_) > 0 ? int(glideSeconds * sr_) : 1;
-        return;
-    }
-    hz_ = hz;
-    glideLeft_ = 0;
-    ampTarget_ = (.55f + .45f * accent) * p_[kOscLevel];
-    ampCoef_ = poleFor(.002f, sr_);
-    envBase_ = p_[kFilterCutoff];
-    envPeak_ = std::fmin(16000.f, envBase_ * std::pow(2.f, p_[kFilterEnv] * 5.f + accent * 1.6f));
-    envTau_ = std::fmax(.02f, p_[kFilterDecay] * (accent > 0.f ? .6f : 1.f)) / 3.f;
-    envT_ = 0.f;
-    ctrl_ = 0;  // recompute the filter now
+void Engine::smooth(bool jump) {
+    const float c = jump ? 0.f : smoothCoef_;
+    const float cut = p_[kFilterCutoff], res = p_[kFilterRes], k = 1.f + p_[kAmpDrive] * 24.f;
+    g_.cutoff = cut + (g_.cutoff - cut) * c;
+    g_.res = res + (g_.res - res) * c;
+    const float k0 = g_.driveK;
+    g_.driveK = k + (g_.driveK - k) * c;
+    if (jump || g_.driveK != k0) g_.driveNorm = 1.f / std::tanh(g_.driveK);
+    g_.square = p_[kOscWave] >= .5f;
+    g_.ladder = p_[kFilterModel] >= .5f;
+    g_.attack = p_[kAmpAttack];
+    g_.decay = p_[kAmpDecay];
+    g_.sustain = p_[kAmpSustain];
+    g_.release = p_[kAmpRelease];
 }
 
-void Engine::release() {
-    ampTarget_ = 0.f;
-    ampCoef_ = poleFor(.012f, sr_);
+void Engine::trigger0(float hz, float accent, float glideSeconds) {
+    Voice& v = v_[0];
+    lastVoice_ = 0;
+    if (glideSeconds > 0.f) { v.glide(hz, int(glideSeconds * g_.sr)); return; }
+    v.start(hz, peakFor(accent), accent, p_[kFilterEnv], p_[kFilterDecay], g_);
 }
 
 void Engine::noteOn(int midi) {
-    const bool legato = heldN_ > 0;
-    int k = 0;  // drop a repeat of the same key, then push it last
-    for (int i = 0; i < heldN_; ++i) if (held_[i] != midi) held_[k++] = held_[i];
-    heldN_ = k;
-    if (heldN_ < kMaxHeld) held_[heldN_++] = midi;
-    trigger(hzForSemis(float(midi - 33)), 0.f, legato ? .06f : 0.f);
+    const float hz = hzForSemis(float(midi - 33));
+    if (!poly()) {
+        const bool legato = heldN_ > 0;
+        int k = 0;  // drop a repeat of the same key, then push it last
+        for (int i = 0; i < heldN_; ++i) if (held_[i] != midi) held_[k++] = held_[i];
+        heldN_ = k;
+        if (heldN_ < kMaxHeld) held_[heldN_++] = midi;
+        trigger0(hz, 0.f, legato ? .06f : 0.f);
+        return;
+    }
+    // Poly: the same key again, else a free voice, else the oldest (released ones first).
+    int pick = -1;
+    for (int i = 1; i < kVoices && pick < 0; ++i) if (v_[i].midi == midi && v_[i].active()) pick = i;
+    for (int i = 1; i < kVoices && pick < 0; ++i) if (!v_[i].active()) pick = i;
+    if (pick < 0) {
+        for (int pass = 0; pass < 2 && pick < 0; ++pass)
+            for (int i = 1; i < kVoices; ++i) {
+                if (pass == 0 && !v_[i].releasing()) continue;
+                if (pick < 0 || v_[i].order < v_[pick].order) pick = i;
+            }
+    }
+    v_[pick].steal(hz, peakFor(0.f), 0.f, p_[kFilterEnv], p_[kFilterDecay], midi, ++order_, g_);
+    lastVoice_ = pick;
 }
 
 void Engine::noteOff(int midi) {
-    int k = 0;
-    for (int i = 0; i < heldN_; ++i) if (held_[i] != midi) held_[k++] = held_[i];
-    heldN_ = k;
-    if (heldN_ > 0) trigger(hzForSemis(float(held_[heldN_ - 1] - 33)), 0.f, .06f);
-    else if (!playing_) release();
+    if (!poly()) {
+        int k = 0;
+        for (int i = 0; i < heldN_; ++i) if (held_[i] != midi) held_[k++] = held_[i];
+        heldN_ = k;
+        if (heldN_ > 0) trigger0(hzForSemis(float(held_[heldN_ - 1] - 33)), 0.f, .06f);
+        else if (!playing_) v_[0].release(g_);
+        return;
+    }
+    for (int i = 1; i < kVoices; ++i)
+        if (v_[i].midi == midi) { v_[i].release(g_); v_[i].midi = -1; }
+}
+
+void Engine::allNotesOff() {
+    heldN_ = 0;
+    for (int i = 1; i < kVoices; ++i) { v_[i].release(g_); v_[i].midi = -1; }
+    if (!playing_) v_[0].release(g_);
+}
+
+int Engine::activeVoices() const {
+    int n = 0;
+    for (const Voice& v : v_) n += v.active() ? 1 : 0;
+    return n;
 }
 
 void Engine::play() {
@@ -97,7 +267,7 @@ void Engine::play() {
     prevSlide_ = false;
     step_ = 0;
     gateOff_ = -1.0;
-    samplesPerStep_ = sr_ * 60.0 / p_[kSeqTempo] / 4.0;
+    samplesPerStep_ = g_.sr * 60.0 / p_[kSeqTempo] / 4.0;
     stepPos_ = samplesPerStep_;  // the first sample starts step 0
 }
 
@@ -105,23 +275,23 @@ void Engine::stop() {
     if (!playing_) return;
     playing_ = false;
     gateOff_ = -1.0;
-    release();
+    v_[0].release(g_);
 }
 
 void Engine::startStep() {
-    samplesPerStep_ = sr_ * 60.0 / p_[kSeqTempo] / 4.0;
+    samplesPerStep_ = g_.sr * 60.0 / p_[kSeqTempo] / 4.0;
     const Step& s = pattern_[step_];
     lastStep_ = step_;
     ++stepCount_;
     if (!s.gate) {
-        release();
+        v_[0].release(g_);
         prevSlide_ = false;
         lastAccent_ = false;
         gateOff_ = -1.0;
     } else {
         const float accent = s.accent ? p_[kAmpAccent] : 0.f;
-        const float glide = prevSlide_ ? float(samplesPerStep_ * .55 / sr_) : 0.f;
-        trigger(hzForSemis(float(s.note)), accent, glide);
+        const float glide = prevSlide_ ? float(samplesPerStep_ * .55 / g_.sr) : 0.f;
+        trigger0(hzForSemis(float(s.note)), accent, glide);
         lastAccent_ = s.accent;
         gateOff_ = s.slide ? -1.0 : samplesPerStep_ * .62;
         prevSlide_ = s.slide;
@@ -129,53 +299,24 @@ void Engine::startStep() {
     step_ = (step_ + 1) % kSteps;
 }
 
-void Engine::updateFilter() {
-    fc_ = envBase_ + (envPeak_ - envBase_) * std::exp(-envT_ / envTau_);
-    const float fc = clampf(fc_, 20.f, sr_ * .45f);
-    const double w0 = 2.0 * kPi * fc / sr_;
-    const double q = std::pow(10.0, p_[kFilterRes] / 20.0);  // Web Audio lowpass Q is in dB
-    const double cw = std::cos(w0), alpha = std::sin(w0) / (2.0 * q), a0 = 1.0 + alpha;
-    b0_ = float((1.0 - cw) / 2.0 / a0);
-    b1_ = float((1.0 - cw) / a0);
-    b2_ = b0_;
-    a1_ = float(-2.0 * cw / a0);
-    a2_ = float((1.0 - alpha) / a0);
-}
-
 void Engine::process(float* out, int n) {
-    const float gain = .5f * p_[kAmpVolume];
-    const bool square = p_[kOscWave] >= .5f;
+    const float volTarget = .5f * p_[kAmpVolume];
     for (int i = 0; i < n; ++i) {
         if (playing_) {
-            if (gateOff_ >= 0.0 && stepPos_ >= gateOff_) { release(); gateOff_ = -1.0; }
+            if (gateOff_ >= 0.0 && stepPos_ >= gateOff_) { v_[0].release(g_); gateOff_ = -1.0; }
             if (stepPos_ >= samplesPerStep_) { stepPos_ -= samplesPerStep_; startStep(); }
             stepPos_ += 1.0;
         }
-        if (glideLeft_ > 0) {
-            const float t = 1.f - float(glideLeft_) / float(glideLen_);
-            hz_ = glideFrom_ * std::pow(glideTo_ / glideFrom_, t);
-            if (--glideLeft_ == 0) hz_ = glideTo_;
+        if (ctrl_-- <= 0) {
+            smooth(false);
+            for (Voice& v : v_) if (v.active()) v.updateFilter(g_);
+            if (!v_[lastVoice_].active()) v_[lastVoice_].updateFilter(g_);  // keeps the face's cutoff live
+            ctrl_ = kControlRate - 1;
         }
-        if (ctrl_-- <= 0) { updateFilter(); ctrl_ = kControlRate - 1; }
-        envT_ += 1.f / sr_;
-
-        const double dt = hz_ / sr_;
-        float x;
-        if (square) {
-            double t2 = phase_ + .5; if (t2 >= 1.0) t2 -= 1.0;
-            x = (phase_ < .5 ? 1.f : -1.f) + polyblep(phase_, dt) - polyblep(t2, dt);
-        } else {
-            x = float(2.0 * phase_ - 1.0) - polyblep(phase_, dt);
-        }
-        phase_ += dt; if (phase_ >= 1.0) phase_ -= 1.0;
-
-        const float y = b0_ * x + z1_;
-        z1_ = b1_ * x - a1_ * y + z2_;
-        z2_ = b2_ * x - a2_ * y;
-
-        const float shaped = std::tanh(driveK_ * y) * driveNorm_;
-        amp_ = ampTarget_ + (amp_ - ampTarget_) * ampCoef_;
-        out[i] = shaped * amp_ * gain;
+        volume_ = volTarget + (volume_ - volTarget) * volCoef_;
+        float sum = 0.f;
+        for (Voice& v : v_) sum += v.render(g_);
+        out[i] = sum * volume_;
     }
 }
 

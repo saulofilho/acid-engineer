@@ -1,6 +1,6 @@
 // AudioWorklet that runs the ACID ENGINEER C++ core (standalone WASM).
 // Main thread -> worklet: {type:"init", bytes} first, then param / step / note / play / stop.
-// Worklet -> main thread, about 45 times a second: {type:"tele", fc, steps:[{i,acc,t}], scope}.
+// Worklet -> main thread, about 45 times a second: {type:"tele", fc, voices, steps:[{i,acc,t}], scope}.
 const TELE_BLOCKS = 8;   // 8 x 128 samples between telemetry messages
 const SCOPE = 1024;
 
@@ -51,7 +51,7 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
       this.blocks = 0;
       const scope = new Float32Array(SCOPE*2);
       scope.set(this.ring.subarray(this.ringPos)); scope.set(this.ring.subarray(0, this.ringPos), this.ring.length-this.ringPos);
-      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), steps:this.steps, scope}, [scope.buffer]);
+      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), voices:x.ae_voices?.() ?? 0, steps:this.steps, scope}, [scope.buffer]);
       this.steps = [];
     }
     return true;

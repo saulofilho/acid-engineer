@@ -1,6 +1,6 @@
 // /how/ — How it works. Each section has a small demo: a drawing made from the same
 // formulas as core/engine.cpp, a control or two, and a Listen button played by the core.
-import {C, f1, lpDb, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion} from "./art.js";
+import {C, f1, lpDb, ladderDb, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion} from "./art.js";
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 
@@ -38,8 +38,8 @@ const freqAxis = (y, x0=10, x1=W-10) => [100,1000,10000].map(f =>
 /* ---------- one demo = controls + drawing + Listen ---------- */
 let playingDemo = null, stopTimer = 0;
 function stopAll(){
-  clearTimeout(stopTimer); clearTimeout(noteT);
-  engine.stop(); for (const m of [...engine.held]) engine.noteOff(m);
+  clearTimeout(stopTimer); clearTimeout(noteT); chordT.forEach(clearTimeout);
+  engine.stop(); for (const m of [...engine.held]) engine.noteOff(m); for (const m of CHORD) engine.noteOff(m);
   if (playingDemo){ playingDemo.btn.textContent = "Listen"; playingDemo.btn.setAttribute("aria-pressed","false"); playingDemo = null; }
 }
 function apply(params){ for (const [id,v] of Object.entries({...DEF, ...params})) engine.setParam(id, v); }
@@ -63,9 +63,14 @@ function demo(name, {controls, draw, params, listen, tour}){
     } else {
       const l = document.createElement("label"); l.className = "rng";
       const show = v => c.fmt ? c.fmt(v) : (+v).toFixed(2);
-      l.innerHTML = `<span>${c.label}</span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}"><output>${show(c.value)}</output>`;
+      // Log controls move over 0..1000 and map to min..max exponentially.
+      const toV = x => c.log ? c.min*Math.pow(c.max/c.min, x/1000) : +x;
+      const toX = v => c.log ? 1000*Math.log(v/c.min)/Math.log(c.max/c.min) : v;
+      l.innerHTML = c.log
+        ? `<span>${c.label}</span><input type="range" min="0" max="1000" step="1" value="${f1(toX(c.value))}"><output>${show(c.value)}</output>`
+        : `<span>${c.label}</span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}"><output>${show(c.value)}</output>`;
       const inp = l.querySelector("input"), out = l.querySelector("output");
-      inp.addEventListener("input", () => { st[c.id] = +inp.value; out.textContent = show(st[c.id]); redraw(); });
+      inp.addEventListener("input", () => { st[c.id] = toV(+inp.value); out.textContent = show(st[c.id]); redraw(); });
       ctl.append(l);
     }
   }
@@ -247,6 +252,95 @@ const seqDemo = demo("seq", {
         <rect y="126" width="14" height="14" fill="${C.ink}"/><text x="20" y="138">REST</text>
         <circle cx="87" cy="133" r="7" fill="none" stroke="${C.orange}" stroke-width="3"/><text x="100" y="138">SLIDE</text>
       </g>`, H, `The Squelch pattern as a ring of 16 steps at ${Math.round(s.bpm)} bpm`);
+  },
+});
+
+/* ---------- 07 ladder ---------- */
+demo("ladder", {
+  tour: "model",
+  controls: [
+    {id:"fc", label:"Cutoff", min:60, max:3000, step:1, value:600, fmt:fmtHz, log:true},
+    {id:"q", label:"Res", min:0, max:24, step:.1, value:20, fmt:v=>(+v).toFixed(1)+" dB"},
+  ],
+  params: s => ({"osc.wave":"saw", "filter.model":"ladder", "filter.cutoff":s.fc, "filter.res":s.q, "filter.env":0, "amp.drive":.1}),
+  listen: note(1.4),
+  draw: s => {
+    const x0=10, x1=300, y0=20, dbY = db => y0 + (24-Math.max(-60,Math.min(24,db)))*2;   // +24..−60 dB
+    const curve = fn => { const pts=[]; for (let i=0;i<=200;i++){ const f = 30*Math.pow(16000/30, i/200); pts.push([logX(f,x0,x1), dbY(fn(f))]); } return pts; };
+    const face = `<g transform="translate(312 52) scale(.42)">${faceInner({fc:s.fc, q:s.q, model:"ladder"})}</g>`;
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${f1(dbY(-60)-y0)}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
+      <line x1="${x0}" y1="${f1(dbY(0))}" x2="${x1}" y2="${f1(dbY(0))}" stroke="${C.ink}" stroke-opacity=".3" stroke-width="2" stroke-dasharray="4 4"/>
+      ${path(curve(f=>lpDb(f,s.fc,s.q)), C.ink, 3, 'stroke-opacity=".45" stroke-dasharray="6 5"')}
+      ${path(curve(f=>ladderDb(f,s.fc,s.q)), C.violet, 5)}
+      <line x1="${f1(logX(s.fc,x0,x1))}" y1="${y0}" x2="${f1(logX(s.fc,x0,x1))}" y2="${f1(dbY(-60))}" stroke="${C.pink}" stroke-width="3"/>
+      ${freqAxis(f1(dbY(-60)), x0, x1)}<text x="${x0}" y="14" class="ax">LADDER (SOLID) · 2-POLE (DASHED)</text>${face}`,
+      H, `Ladder and 2-pole responses at ${fmtHz(s.fc)} with ${(+s.q).toFixed(1)} dB resonance`);
+  },
+});
+
+/* ---------- 08 ADSR ---------- */
+const HOLD = 1;   // the demo note is held for one second
+function adsrAt(t, s){
+  const A = s.a, tauD = s.d/3, tauR = s.r/3;
+  const held = u => u < A ? u/A : s.s + (1-s.s)*Math.exp(-(u-A)/tauD);
+  return t <= HOLD ? held(t) : held(HOLD)*Math.exp(-(t-HOLD)/tauR);
+}
+demo("adsr", {
+  tour: "attack",
+  controls: [
+    {id:"a", label:"Attack", min:.001, max:2, value:.003, log:true, fmt:v=>v<.1?(v*1000).toFixed(0)+" ms":v.toFixed(2)+" s"},
+    {id:"d", label:"Decay", min:.01, max:2, value:.3, log:true, fmt:v=>v<.1?(v*1000).toFixed(0)+" ms":v.toFixed(2)+" s"},
+    {id:"s", label:"Sustain", min:0, max:1, step:.01, value:1},
+    {id:"r", label:"Release", min:.005, max:3, value:.036, log:true, fmt:v=>v<.1?(v*1000).toFixed(0)+" ms":v.toFixed(2)+" s"},
+  ],
+  params: s => ({"osc.wave":"saw", "filter.cutoff":900, "filter.res":8, "filter.env":.2, "amp.drive":.1,
+                 "amp.attack":s.a, "amp.decay":s.d, "amp.sustain":s.s, "amp.release":s.r}),
+  listen: async s => { await engine.noteOn(45); clearTimeout(noteT); noteT = setTimeout(()=>engine.noteOff(45), HOLD*1000); return HOLD + Math.min(3, s.r) + .3; },
+  draw: s => {
+    const T = 2.5, x0=10, x1=410, y0=24, y1=180, xs = t => x0+(x1-x0)*t/T, ys = v => y1-(y1-y0)*v;
+    const pts=[]; for (let i=0;i<=300;i++){ const t=i/300*T; pts.push([xs(t), ys(adsrAt(t,s))]); }
+    const fill = `M${x0} ${y1}` + pts.map(p=>"L"+f1(p[0])+" "+f1(p[1])).join("") + `L${x1} ${y1}Z`;
+    const mark = (t, lab) => `<line x1="${f1(xs(t))}" y1="${y0}" x2="${f1(xs(t))}" y2="${y1}" stroke="${C.pink}" stroke-width="3"/><text x="${f1(xs(t)+5)}" y="${y0+12}" class="ax">${lab}</text>`;
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
+      <path d="${fill}" fill="${C.yellow}" fill-opacity=".55"/>${path(pts, C.violet, 5)}
+      <line x1="${x0}" y1="${f1(ys(s.s))}" x2="${x1}" y2="${f1(ys(s.s))}" stroke="${C.ink}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="4 4"/>
+      ${mark(0,"KEY DOWN")}${mark(HOLD,"KEY UP")}
+      <text x="${x0}" y="16" class="ax">AMP LEVEL · ONE NOTE HELD 1 S</text>
+      <text x="${x0}" y="198" class="ax">0 s</text><text x="${x1}" y="198" text-anchor="end" class="ax">${T} s</text>`,
+      H, `Amp envelope: attack ${s.a.toFixed(3)} s, decay ${s.d.toFixed(2)} s, sustain ${(+s.s).toFixed(2)}, release ${s.r.toFixed(2)} s`);
+  },
+});
+
+/* ---------- 09 voices ---------- */
+const CHORD = [45, 48, 52], NOTE = ["A","A#","B","C","C#","D","D#","E","F","F#","G","G#"];
+const nn = m => NOTE[(m-33)%12] + (Math.floor((m-21)/12));
+let chordT = [];
+demo("voices", {
+  tour: "poly",
+  controls: [{id:"mode", label:"Voices", choices:["mono","poly"], value:"poly"}],
+  params: s => ({"osc.wave":"saw", "voice.mode":s.mode, "filter.cutoff":700, "filter.res":10, "filter.env":.3, "amp.drive":.15, "amp.release":.3}),
+  listen: async () => {
+    chordT.forEach(clearTimeout);
+    await engine.noteOn(CHORD[0]);
+    chordT = [setTimeout(()=>engine.noteOn(CHORD[1]), 200), setTimeout(()=>engine.noteOn(CHORD[2]), 400),
+              setTimeout(()=>CHORD.forEach(m=>engine.noteOff(m)), 1600)];
+    return 2.1;
+  },
+  draw: s => {
+    const poly = s.mode==="poly", x0=10, w=400/16;
+    let slots = "";
+    for (let i=0;i<16;i++){
+      const used = poly ? (i>=1 && i<=3) : i===0, x = x0+i*w;
+      const lab = i===0 ? (poly ? "SEQ" : nn(CHORD[2])) : (used ? nn(CHORD[i-1]) : "");
+      slots += `<rect x="${f1(x+2)}" y="120" width="${f1(w-4)}" height="56" fill="${used ? C.yellow : i===0 ? C.sky : C.paper}" stroke="${C.ink}" stroke-width="3"/>
+        <text x="${f1(x+w/2)}" y="153" text-anchor="middle" class="ax" style="font-size:${i===0&&poly?8:10}px">${lab}</text>`;
+    }
+    const keys = CHORD.map((m,i)=>`<rect x="${70+i*100}" y="26" width="80" height="44" fill="${C.pink}" stroke="${C.ink}" stroke-width="3"/><text x="${110+i*100}" y="54" text-anchor="middle" class="ax" style="font-size:14px">${nn(m)}</text>`).join("");
+    const wires = poly ? CHORD.map((m,i)=>`<path d="M${110+i*100} 70C${110+i*100} 100 ${f1(x0+(i+1.5)*w)} 96 ${f1(x0+(i+1.5)*w)} 118" fill="none" stroke="${C.ink}" stroke-width="3"/>`).join("")
+                       : CHORD.map((m,i)=>`<path d="M${110+i*100} 70C${110+i*100} 100 ${f1(x0+.5*w)} 96 ${f1(x0+.5*w)} 118" fill="none" stroke="${C.ink}" stroke-width="3" ${i<2?'stroke-dasharray="4 5" stroke-opacity=".4"':""}/>`).join("");
+    return svg(`<text x="${x0}" y="16" class="ax">THREE KEYS HELD</text>${keys}${wires}${slots}
+      <text x="${x0}" y="198" class="ax">${poly ? "POLY: ONE VOICE PER KEY (VOICE 1 STAYS WITH THE SEQUENCER)" : "MONO: ONE VOICE, THE LAST KEY WINS"}</text>`,
+      H, poly ? "Poly: each of three keys gets its own voice" : "Mono: three keys share one voice, the last one sounds");
   },
 });
 

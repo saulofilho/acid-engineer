@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 1;
+constexpr int kCurrentPhase = 2;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -93,13 +93,14 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
         const auto m = meta.getMessage();
         if (m.isNoteOn()) engine_.noteOn(m.getNoteNumber());
         else if (m.isNoteOff()) engine_.noteOff(m.getNoteNumber());
-        else if (m.isAllNotesOff() || m.isAllSoundOff()) engine_.stop();
+        else if (m.isAllNotesOff() || m.isAllSoundOff()) { engine_.stop(); engine_.allNotesOff(); }
     }
     if (pos < n) engine_.process(out + pos, n - pos);
     for (int ch = 1; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);
 
     // 4. Telemetry.
     cutoff_.store(engine_.cutoffNow());
+    voices_.store(engine_.activeVoices());
     if (engine_.stepCount() != lastStepCount_) {
         lastStepCount_ = engine_.stepCount();
         stepFifo_.write(1).forEach([this](int idx) {
@@ -173,6 +174,7 @@ juce::var AcidProcessor::stateForUi() const {
 juce::var AcidProcessor::telemetryForUi() {
     auto* root = new juce::DynamicObject();
     root->setProperty("fc", cutoff_.load());
+    root->setProperty("voices", voices_.load());
 
     juce::Array<juce::var> steps;
     stepFifo_.read(stepFifo_.getNumReady()).forEach([this, &steps](int idx) {

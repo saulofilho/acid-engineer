@@ -60,6 +60,7 @@ private:
     std::array<float, 8192> scopeData_{};
     std::array<float, 2048> scopeView_{};  // message thread: most recent samples
     std::atomic<float> cutoff_{420.f};
+    std::atomic<int> voices_{0};
     uint32_t lastStepCount_ = 0;
 
     std::array<ae::Step, ae::kSteps> pattern_{};  // message thread copy, saved with the state

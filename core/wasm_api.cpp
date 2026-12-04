@@ -24,4 +24,6 @@ float ae_cutoff() { return g_engine.cutoffNow(); }
 unsigned ae_step_count() { return g_engine.stepCount(); }
 int ae_last_step() { return g_engine.lastStep(); }
 int ae_last_accent() { return g_engine.lastAccent() ? 1 : 0; }
+int ae_voices() { return g_engine.activeVoices(); }
+void ae_all_notes_off() { g_engine.allNotesOff(); }
 }

@@ -26,7 +26,7 @@ export class WasmEngine {
     this.node = new AudioWorkletNode(ctx, "acid-engineer", {numberOfInputs:0, outputChannelCount:[2]});
     this.node.port.onmessage = e => {
       const m = e.data;
-      if (m.type === "tele"){ this.fc = m.fc; this.scopeBuf = m.scope; this.events.push(...m.steps); }
+      if (m.type === "tele"){ this.fc = m.fc; this.nVoices = m.voices; this.scopeBuf = m.scope; this.events.push(...m.steps); }
     };
     this.node.port.postMessage({type:"init", bytes}, [bytes]);
     this.table.forEach(p => this._sendParam(p.id));
@@ -57,6 +57,7 @@ export class WasmEngine {
     return out;
   }
   cutoffNow(){ return this.fc; }
+  voices(){ return this.nVoices || 0; }
   scope(buf){
     if (!this.scopeBuf || (!this.playing && !this.held.size)) return false;
     buf.set(this.scopeBuf.subarray(0, Math.min(buf.length, this.scopeBuf.length)));

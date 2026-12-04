@@ -23,7 +23,7 @@ endif
 CORE := core/engine.cpp
 HDRS := core/engine.h core/params.gen.h
 WASM := docs/wasm/acid-engineer.wasm
-EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent
+EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off
 
 .PHONY: all test wasm equiv params clean plugin
 all: params test wasm equiv

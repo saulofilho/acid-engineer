@@ -10,12 +10,14 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 1b, plugin shell.** The site and the full interface are built (phase 0), `/play/`
+**Phase 2, voice.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
-JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView.
+JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
+Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
+ladder, with smoothed knobs.
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
-has its first chapter: a guided tour inside `/play/` (also in the plugin) and a How it works page.
-Next: phase 2.
+grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
+and a How it works page. Next: phase 3 (engines).
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
@@ -32,7 +34,7 @@ Next: phase 2.
   a time and waits for each task ([`docs/js/tour.js`](docs/js/tour.js)); `/play/?tour=<step>`
   opens it at a step.
 - [`docs/how/`](docs/how/index.html): How it works. Oscillator, filter, envelope, drive, accent
-  and slide, sequencer; each with a live demo drawn from the core's formulas and played by the
+  and slide, sequencer, ladder, ADSR, voices; each with a live demo drawn from the core's formulas and played by the
   core ([`docs/js/how.js`](docs/js/how.js)), and a link into the matching tour step.
 - [`docs/js/params.json`](docs/js/params.json): the single parameter table (id, range, default,
   unit, curve, and the phase in which the core makes each parameter real).
@@ -67,7 +69,7 @@ mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
 cp -R "build-plugin/AcidEngineer_artefacts/Release/VST3/ACID ENGINEER.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~/Library/Audio/Plug-Ins/Components/
 ```
- Both pass [pluginval](https://github.com/Tracktion/pluginval) at strictness 10, and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+ Both passed [pluginval](https://github.com/Tracktion/pluginval) at strictness 10 in phase 1b (not yet re-run for phase 2), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 

@@ -1,5 +1,6 @@
 // Native tests for the core. Renders the Squelch pattern and checks the
-// output, the sequencer timing and the filter, then writes out/squelch.wav.
+// output, the sequencer timing and the filter, then the phase 2 voice:
+// poly and stealing, ADSR, the ladder, smoothing. Writes out/squelch.wav.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -90,6 +91,68 @@ int main() {
     float tail = 0.f; for (int i = 4000; i < 4800; ++i) tail = std::fmax(tail, std::fabs(kb[size_t(i)]));
     CHECK(kp > .05f, "key sounds (peak %g)", kp);
     CHECK(tail < 1e-3f, "key releases (tail %g)", tail);
+
+
+    // ---------- phase 2 ----------
+    auto rmsOf = [](const std::vector<float>& x, size_t a, size_t b) {
+        double s = 0; for (size_t i = a; i < b; ++i) s += double(x[i]) * x[i]; return std::sqrt(s / double(b - a)); };
+    auto render = [](Engine& en, size_t n) { std::vector<float> x(n); for (size_t p = 0; p < n; p += 128) en.process(x.data() + p, int(std::min<size_t>(128, n - p))); return x; };
+
+    // 7. Poly gives each key a voice; mono keeps one.
+    Engine m; m.init(sr);
+    m.noteOn(45); m.noteOn(49); m.noteOn(52); render(m, 2400);
+    Engine pl; pl.init(sr); pl.setParam(ae::kVoiceMode, 1.f);
+    pl.noteOn(45); pl.noteOn(49); pl.noteOn(52); render(pl, 2400);
+    CHECK(m.activeVoices() == 1, "mono: three keys, one voice (%d)", m.activeVoices());
+    CHECK(pl.activeVoices() == 3, "poly: three keys, three voices (%d)", pl.activeVoices());
+    pl.noteOff(49); render(pl, sr / 2);
+    CHECK(pl.activeVoices() == 2, "poly: a released key frees its voice (%d)", pl.activeVoices());
+
+    // 8. Stealing: more keys than voices, never more than 15 key voices, and the steal fades.
+    Engine st; st.init(sr); st.setParam(ae::kVoiceMode, 1.f);
+    st.setParam(ae::kFilterCutoff, 200.f); st.setParam(ae::kFilterRes, 0.f); st.setParam(ae::kFilterEnv, 0.f);
+    for (int i = 0; i < 15; ++i) st.noteOn(40 + i);
+    auto before = render(st, 4800);
+    float stepBefore = 0.f; for (size_t i = 2401; i < 4800; ++i) stepBefore = std::fmax(stepBefore, std::fabs(before[i] - before[i - 1]));
+    st.noteOn(70);
+    auto after = render(st, 480);
+    float stepAfter = 0.f; for (size_t i = 1; i < 480; ++i) stepAfter = std::fmax(stepAfter, std::fabs(after[i] - after[i - 1]));
+    CHECK(st.activeVoices() <= 15, "steal keeps 15 key voices (%d)", st.activeVoices());
+    CHECK(stepAfter < stepBefore * 2.f + 1e-4f, "steal fades, no click (max step %g vs %g)", stepAfter, stepBefore);
+
+    // 9. ADSR: slow attack, sustain level, long release.
+    Engine ad; ad.init(sr);
+    ad.setParam(ae::kAmpAttack, .5f); ad.setParam(ae::kFilterEnv, 0.f);
+    ad.setParam(ae::kFilterCutoff, 1500.f); ad.setParam(ae::kFilterRes, 0.f);
+    ad.noteOn(45); auto atk = render(ad, size_t(sr));
+    const double early = rmsOf(atk, 2400, 4800), late = rmsOf(atk, size_t(sr * .7), size_t(sr * .8));
+    CHECK(early < late * .35, "attack rises (%.3f at 50 ms, %.3f at 700 ms)", early, late);
+    auto heldLevel = [&](float sustain) { Engine su; su.init(sr);
+        su.setParam(ae::kAmpDecay, .05f); su.setParam(ae::kAmpSustain, sustain); su.setParam(ae::kFilterEnv, 0.f);
+        su.setParam(ae::kFilterCutoff, 1500.f); su.setParam(ae::kFilterRes, 0.f);
+        su.noteOn(45); auto x = render(su, size_t(sr)); return rmsOf(x, size_t(sr * .6), size_t(sr * .7)); };
+    const double top = heldLevel(1.f), held = heldLevel(.3f);
+    CHECK(std::fabs(held / top - .3) < .08, "decays to the sustain level (%.2f of the peak)", held / top);
+    Engine rl; rl.init(sr); rl.setParam(ae::kAmpRelease, 1.f);
+    rl.noteOn(45); render(rl, 4800); rl.noteOff(45); auto rel = render(rl, size_t(sr / 2));
+    CHECK(rmsOf(rel, size_t(sr * .2), size_t(sr * .25)) > .01, "long release still sounds after 200 ms");
+
+    // 10. Ladder: stable at full resonance, darker with a lower cutoff.
+    Engine ld; ld.init(sr); ld.setParam(ae::kFilterModel, 1.f); ld.setParam(ae::kFilterRes, 24.f); loadSquelch(ld); ld.play();
+    auto lout = render(ld, size_t(sr * 2));
+    bool lfin = true; float lpk = 0.f; for (float v : lout) { lfin = lfin && std::isfinite(v); lpk = std::fmax(lpk, std::fabs(v)); }
+    CHECK(lfin && lpk > .05f && lpk <= .5f + 1e-4f, "ladder at full res: finite, in range (peak %g)", lpk);
+    auto ladderRms = [&](float fc) { Engine e2; e2.init(sr); e2.setParam(ae::kFilterModel, 1.f); e2.setParam(ae::kFilterRes, 0.f);
+        e2.setParam(ae::kFilterEnv, 0.f); e2.setParam(ae::kAmpDrive, 0.f); e2.setParam(ae::kFilterCutoff, fc); e2.noteOn(57);
+        auto x = render(e2, 9600); return rmsOf(x, 4800, 9600); };
+    const double lo = ladderRms(100.f), hi = ladderRms(3000.f);
+    CHECK(lo < hi * .5, "ladder cutoff darkens (%.3f at 100 Hz, %.3f at 3 kHz)", lo, hi);
+
+    // 11. Smoothing: a cutoff jump glides instead of stepping.
+    Engine sm; sm.init(sr); sm.setParam(ae::kFilterEnv, 0.f); sm.setParam(ae::kFilterCutoff, 100.f); sm.noteOn(45); render(sm, 4800);
+    sm.setParam(ae::kFilterCutoff, 3000.f); render(sm, 32);
+    const float mid = sm.cutoffNow(); render(sm, size_t(sr / 4));
+    CHECK(mid < 1000.f && sm.cutoffNow() > 2900.f, "cutoff jump is smoothed (%g Hz after 32 samples, %g Hz after 250 ms)", mid, sm.cutoffNow());
 
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
