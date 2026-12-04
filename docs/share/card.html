@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>ACID ENGINEER share card</title>
+<!-- Source of img/share.png (1200×630), the link preview. Rendered with headless Chrome:
+     see the comment in README.md under "Share image". -->
+<script src="../js/themes.js"></script>
+<link rel="stylesheet" href="../css/site.css">
+<style>html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0C0F0A}#c svg{display:block;width:1200px;height:630px}header.top{display:none}</style>
+</head>
+<body>
+<div id="c"></div>
+<script type="module">
+import {mount, poster, LOCKUP, INFO} from "../js/art.js";
+mount(document.getElementById("c"), poster({W:1200, H:630, hero:{x:440, y:60, w:560, h:510}, min:100, U:20, seed:2026,
+  over:`<g transform="translate(26 26) scale(.56)">${LOCKUP}</g>${INFO(790, 516, .9)}`, label:"ACID ENGINEER"}));
+</script>
+</body>
+</html>
