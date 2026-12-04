@@ -105,6 +105,8 @@ Two parts of the site and the plugin teach as well as play. Both use the same UI
 
 Plan: the first tour chapters and the How it works page after phase 1b (they need only what already exists); each later phase adds a tour chapter and a How it works section as part of its "done".
 
+Status (2026-12-04): **first chapter built.** The tour's chapter "The acid voice" has 13 steps (play, face, cutoff, resonance, env mod, decay, wave, accent, slide, drive, keys), checks each task on the live state, moves on by itself once a task is done, remembers the step, and runs in the plugin. `/how/` has six sections (oscillator, filter, envelope, amp and drive, accent and slide, sequencer); each demo draws from the core's own formulas and plays through the core, with "Try it in Play" opening the matching tour step. Not in the plugin window: the plugin shows only `/play/`.
+
 From phase 3 on the order is flexible. Phase 5 (modulation) can come right after phase 2.
 
 ## Known risks

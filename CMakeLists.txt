@@ -44,6 +44,7 @@ juce_add_binary_data(AcidUI SOURCES
   docs/js/engine.js
   docs/js/engine-wasm.js
   docs/js/engine-plugin.js
+  docs/js/tour.js
   docs/js/params.json
   docs/presets/index.json
   docs/presets/squelch.json

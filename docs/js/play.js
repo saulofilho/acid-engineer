@@ -4,6 +4,7 @@ import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAni
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 import {PluginEngine} from "./engine-plugin.js";
+import {startTour, savedStep, tourIndex} from "./tour.js";
 
 grain();
 const $ = s => document.querySelector(s);
@@ -48,7 +49,7 @@ function arcD(n){
 }
 function knob(p, i){
   const live = p.phase===0, el = document.createElement("div");
-  el.className = "knob"+(live?"":" off");
+  el.className = "knob"+(live?"":" off"); el.dataset.param = p.id;
   el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="${arcD(1)}" fill="none" stroke="${C.ink}" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
     <path class="val" fill="none" stroke="${C.violet}" stroke-width="7" stroke-linecap="round"/>
@@ -85,7 +86,7 @@ function knob(p, i){
 }
 function choice(p){
   const el = document.createElement("div");
-  el.className = "seg"; el.setAttribute("role","group"); el.setAttribute("aria-label", p.label);
+  el.className = "seg"; el.dataset.param = p.id; el.setAttribute("role","group"); el.setAttribute("aria-label", p.label);
   el.innerHTML = `<span class="kl">${p.label}</span><div>${p.choices.map(c=>`<button type="button" data-v="${c}">${c}</button>`).join("")}</div>`;
   const btns = [...el.querySelectorAll("button")];
   btns.forEach(b => b.addEventListener("click", () => set(p.id, b.dataset.v)));
@@ -251,7 +252,8 @@ const LOW = 36, HIGH = 60, keyEls = new Map();
   kbd.addEventListener("pointermove", e => { if (!down.has(e.pointerId)) return; const m=at(e); if (m!==undefined) press(e.pointerId,m); });
   ["pointerup","pointercancel"].forEach(t => kbd.addEventListener(t, e => release(e.pointerId)));
 })();
-function keyOn(m){ keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
+let notesPlayed = 0;
+function keyOn(m){ notesPlayed++; keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
 function keyOff(m){ keyEls.get(m)?.classList.remove("down"); engine.noteOff(m); }
 const KEYMAP = "awsedftgyhujk";
 let octave = 36;
@@ -313,3 +315,13 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ---------- guided tour ---------- */
+const tourApi = {get:id=>state.v[id], playing:()=>engine.playing, pattern:()=>state.pattern, notes:()=>notesPlayed};
+const tourBtn = $("#tourBtn");
+const tourLabel = () => { const i = savedStep(); tourBtn.textContent = i ? `Resume tour (${i+1})` : "Guided tour"; };
+tourLabel();
+tourBtn.addEventListener("click", () => startTour(tourApi, savedStep()));
+addEventListener("tourclosed", tourLabel);
+const askTour = new URLSearchParams(location.search).get("tour");
+if (askTour !== null) startTour(tourApi, askTour && askTour!=="1" ? tourIndex(askTour) : 0);

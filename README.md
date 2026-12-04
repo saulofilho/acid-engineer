@@ -13,8 +13,9 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 **Phase 1b, plugin shell.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView.
-The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. Next: a guided tour
-and a How it works page, then phase 2.
+The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
+has its first chapter: a guided tour inside `/play/` (also in the plugin) and a How it works page.
+Next: phase 2.
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
@@ -27,7 +28,12 @@ and a How it works page, then phase 2.
 - [`docs/play/`](docs/play/index.html): the synth. Six modules (Osc A, Filter with the face screen,
   Amp with a scope, and Osc B, Mod, FX marked with the phase that makes them real), a 16-step
   sequencer, an on-screen and computer keyboard, and JSON presets (load, save, drag and drop,
-  autosave in the browser).
+  autosave in the browser). The Guided tour button walks through the acid voice one control at
+  a time and waits for each task ([`docs/js/tour.js`](docs/js/tour.js)); `/play/?tour=<step>`
+  opens it at a step.
+- [`docs/how/`](docs/how/index.html): How it works. Oscillator, filter, envelope, drive, accent
+  and slide, sequencer; each with a live demo drawn from the core's formulas and played by the
+  core ([`docs/js/how.js`](docs/js/how.js)), and a link into the matching tour step.
 - [`docs/js/params.json`](docs/js/params.json): the single parameter table (id, range, default,
   unit, curve, and the phase in which the core makes each parameter real).
 - [`docs/js/engine.js`](docs/js/engine.js): the stand-in engine and the engine interface the UI uses.
