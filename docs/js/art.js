@@ -144,17 +144,89 @@ export const PAT = {
 const KINDS = ["saw","sq","sine","tri","stripes","check","rings","confetti"], ROUND = ["spiral","rays","rings"];
 
 let TID = 0;
+/* ---------- pixel engine ----------
+ * Patterns are drawn at pixel resolution on a small canvas, every pixel is snapped to one of
+ * the tile's colours, and the result goes back into the SVG as one path per colour (made of
+ * horizontal runs). Same pixels in every browser and in the plugin, only palette colours,
+ * and moves happen a whole pixel at a time. */
+export const pixCell = p => Math.max(6, p*.17);
+// A line thinner than one pixel would break up on the grid; widen it a little past a pixel.
+const fatten = (g, cell) => g.replace(/stroke-width="([\d.]+)"/g, (m,v) => `stroke-width="${f1(Math.max(+v, cell*1.2))}"`);
+const PIXFILL = ["var(--fg)","var(--t3)","var(--bg)",INK];        // output colours, by class
+const PIXKEY = {"var(--fg)":"#f00","var(--t3)":"#0f0","var(--bg)":"#00f"};  // drawn as pure channels
+const pixPaths = () => `<g class="px">${PIXFILL.map(f=>`<path fill="${f}"/>`).join("")}</g>`;
+function parseTf(t){
+  const out=[]; if (!t) return out;
+  t.replace(/(translate|rotate)\(([^)]*)\)/g, (m,k,a) => { const n=a.trim().split(/[\s,]+/).map(Number); out.push(k==="rotate" ? ["r",n[0]] : ["t",n[0],n[1]||0]); return m; });
+  return out;
+}
+function toOps(markup){
+  const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, "image/svg+xml"), ops=[];
+  const walk = (node, tf) => { for (const el of node.children){
+    const t = tf.concat(parseTf(el.getAttribute("transform"))), A = n => el.getAttribute(n);
+    if (el.tagName==="g") { walk(el, t); continue; }
+    const path = new Path2D();
+    if (el.tagName==="path") path.addPath(new Path2D(A("d")));
+    else if (el.tagName==="circle") path.arc(+A("cx")||0, +A("cy")||0, +A("r"), 0, 2*Math.PI);
+    else if (el.tagName==="rect") path.rect(+A("x")||0, +A("y")||0, +A("width"), +A("height"));
+    else continue;
+    const stroke = A("stroke");
+    ops.push({path, tf:t, fill: A("fill") ?? (stroke ? "none" : "var(--fg)"), stroke, sw:+A("stroke-width")||1,
+      join:A("stroke-linejoin")||"miter", cap:A("stroke-linecap")||"butt", ml:+A("stroke-miterlimit")||4});
+  } };
+  walk(doc.documentElement, []);
+  return ops;
+}
+const keyCol = c => PIXKEY[c] ?? "#fff";   // anything else (the ink) is white
+function drawOps(ctx, ops){
+  for (const o of ops){
+    ctx.save();
+    for (const [k,a,b] of o.tf) k==="t" ? ctx.translate(a,b) : ctx.rotate(a*Math.PI/180);
+    if (o.fill && o.fill!=="none"){ ctx.fillStyle=keyCol(o.fill); ctx.fill(o.path); }
+    if (o.stroke && o.stroke!=="none"){ ctx.strokeStyle=keyCol(o.stroke); ctx.lineWidth=o.sw; ctx.lineJoin=o.join; ctx.lineCap=o.cap; ctx.miterLimit=o.ml; ctx.stroke(o.path); }
+    ctx.restore();
+  }
+}
+let pixCv = null;
+function pixRaster(P, apply){
+  if (!pixCv) pixCv = document.createElement("canvas");
+  if (pixCv.width<P.cw) pixCv.width=P.cw;
+  if (pixCv.height<P.ch) pixCv.height=P.ch;
+  const ctx = pixCv.getContext("2d", {willReadFrequently:true});
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,P.cw,P.ch);
+  ctx.setTransform(1/P.cell,0,0,1/P.cell,0,0); apply?.(ctx); drawOps(ctx, P.ops);
+  const d = ctx.getImageData(0,0,P.cw,P.ch).data, c=P.cell, out=["","","",""];
+  const cls = i => { const r=d[i], g=d[i+1], b=d[i+2]; if (d[i+3]<128) return -1;
+    if (r>140&&g>140&&b>140) return 3; return r>=g&&r>=b ? 0 : g>=b ? 1 : 2; };
+  for (let y=0; y<P.ch; y++){
+    let x=0;
+    while (x<P.cw){
+      const k=cls((y*P.cw+x)*4); if (k<0){ x++; continue; }
+      let x2=x+1; while (x2<P.cw && cls((y*P.cw+x2)*4)===k) x2++;
+      out[k]+=`M${f1(x*c)} ${f1(y*c)}h${f1((x2-x)*c)}v${f1(c)}h${f1(-(x2-x)*c)}z`; x=x2;
+    }
+  }
+  return out;
+}
+/** Show one frame of a pixel tile; `key` names the frame so repeats come from the cache. */
+function pixFrame(P, key, apply){
+  if (!P.paths) return;
+  let s = P.cache.get(key);
+  if (!s){ s = pixRaster(P, apply); if (P.cache.size<240) P.cache.set(key, s); }
+  if (P.last!==key){ P.paths.forEach((p,i)=>p.setAttribute("d", s[i])); P.last=key; }
+}
+const pixState = (markup, cell, w, h) => ({markup, cell, w, h, cw:Math.ceil(w/cell), ch:Math.ceil(h/cell), cache:new Map(), ops:null, paths:null, last:null});
 /** One patchwork tile: a clipped nested SVG plus its ink outline. */
 export function makeTile(t, kind, pair, t3, seed, icon){
   const {x,y,w,h}=t, r=rng32(seed), bg=C[pair[0]], fg=C[pair[1]], id="t"+(TID++);
   const p = Math.max(22, Math.min(64, Math.min(w,h)*(.28+r()*.2)));
-  let inner="", anim=null;
+  let inner="", anim=null, pix=null;
   if (kind==="icon"){
     const s=Math.min(w,h)*.74, col = pair[1]==="ink" ? C.yellow : fg;
     inner=`<svg x="${f1((w-s)/2)}" y="${f1((h-s)/2)}" width="${f1(s)}" height="${f1(s)}" viewBox="0 0 100 100">${ICON[icon](col)}</svg>`;
-  } else { const o=PAT[kind](w,h,p,r); inner=`<g class="pg">${o.g}</g>`; anim=o.anim; }
+  } else { const o=PAT[kind](w,h,p,r), cell=pixCell(p); pix=pixState(fatten(o.g, cell), cell, w, h); inner=pixPaths(); anim=o.anim; }
   const svg = `<svg class="tile" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden" style="--bg:${bg};--fg:${fg};--t3:${C[t3]}" data-bg="${bg}" data-fg="${fg}"><rect width="${w}" height="${h}" fill="var(--bg)"/>${inner}</svg><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK}" stroke-width="5"/>`;
-  return {svg, id, anim};
+  return {svg, id, anim, pix};
 }
 function heroTile(g, {face={}, art="synth"}={}){
   const {x,y,w,h}=g, cx=w/2, cy=h/2, R=Math.hypot(w,h), id="t"+(TID++), N=24;
@@ -164,10 +236,10 @@ function heroTile(g, {face={}, art="synth"}={}){
   const body = art==="synth"
     ? (()=>{ const sw=w*.92, sh=sw*440/620; return `<svg x="${f1(cx-sw/2)}" y="${f1(cy-sh/2+h*.03)}" width="${f1(sw)}" height="${f1(sh)}" viewBox="0 0 620 440" overflow="visible">${synthArt()}</svg>`; })()
     : `<svg x="${f1(cx-S/2)}" y="${f1(cy-S/2)}" width="${f1(S)}" height="${f1(S)}" viewBox="0 0 240 240" overflow="visible">${faceInner({...face,live:true})}</svg>`;
-  const svg = `<svg class="tile hero" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden"><rect width="${w}" height="${h}" fill="${C.blue}"/><g class="pg"><path d="${d}" fill="${C.violet}"/></g>
+  const svg = `<svg class="tile hero" id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden" style="--fg:${C.violet}"><rect width="${w}" height="${h}" fill="${C.blue}"/>${pixPaths()}
     ${ic("burst",C.yellow,.13,.14,.22)}${ic("sparkle",C.paper,.87,.15,.15)}${ic("sparkle",C.pink,.1,.86,.14)}${ic("burst",C.pink,.87,.85,.22)}${ic("bolt",C.yellow,.88,.5,.15)}
     ${body}</svg><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK}" stroke-width="5"/>`;
-  return {svg, id, anim:{type:"spin",cx,cy,speed:-6}, hero:true};
+  return {svg, id, anim:{type:"spin",cx,cy,speed:-6}, hero:true, pix:pixState(`<path d="${d}" fill="var(--fg)"/>`, Math.min(w,h)*.03, w, h)};
 }
 // Guillotine cut, snapped to U: the patchwork layout.
 function split(g, r, min, U, out){
@@ -218,9 +290,9 @@ const ANIMS = [], VIS = new Set();
 const io = new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?VIS.add(e.target):VIS.delete(e.target)));
 /** Register the moving tiles of `made` inside container `el`; returns the tile elements. */
 export function bind(el, made){
-  for (const m of made) if (m.anim){
-    m.anim.g=el.querySelector("#"+m.id+" .pg"); m.anim.box=el;
-    m.anim.rate = ANIMS.length%2 ? .5 : -.5; ANIMS.push(m.anim);
+  for (const m of made){
+    if (m.pix){ const P=m.pix; P.ops ??= toOps(P.markup); P.paths=[...el.querySelectorAll("#"+m.id+" .px path")]; P.last=null; pixFrame(P, "0"); }
+    if (m.anim){ m.anim.pix=m.pix; m.anim.box=el; m.anim.rate = ANIMS.length%2 ? .5 : -.5; ANIMS.push(m.anim); }
   }
   io.observe(el);
   return made.filter(m=>!m.hero).map(m=>el.querySelector("#"+m.id));
@@ -231,9 +303,14 @@ export function stepAnims(beats){
   if (reduceMotion) return;
   for (const a of ANIMS){
     if (!VIS.has(a.box)) continue;
-    if (a.type==="flow"){ const ph=((beats*a.rate)%1+1)%1, v=f1(ph*a.period); a.g.setAttribute("transform", a.axis==="x"?`translate(${v} 0)`:`translate(0 ${v})`); }
-    else if (a.type==="spin") a.g.setAttribute("transform",`rotate(${f1((beats*a.speed)%360)} ${f1(a.cx)} ${f1(a.cy)})`);
-    else if (a.type==="pulse"){ const s=1+.07*Math.pow(1-(beats%1),3); a.g.setAttribute("transform",`translate(${f1(a.cx)} ${f1(a.cy)}) scale(${s.toFixed(3)}) translate(${f1(-a.cx)} ${f1(-a.cy)})`); }
+    const P=a.pix; if (!P) continue;
+    // Moves snap to whole pixels / small steps, so frames repeat and come from the cache.
+    if (a.type==="flow"){ const ph=((beats*a.rate)%1+1)%1, v=Math.round(ph*a.period/P.cell)*P.cell % a.period;
+      pixFrame(P, "f"+f1(v), ctx => a.axis==="x" ? ctx.translate(v,0) : ctx.translate(0,v)); }
+    else if (a.type==="spin"){ const ang=Math.round(((beats*a.speed)%360+360)%360/3)*3;
+      pixFrame(P, "s"+ang, ctx => { ctx.translate(a.cx,a.cy); ctx.rotate(ang*Math.PI/180); ctx.translate(-a.cx,-a.cy); }); }
+    else if (a.type==="pulse"){ const sc=Math.round((1+.07*Math.pow(1-(beats%1),3))*100)/100;
+      pixFrame(P, "p"+sc, ctx => { ctx.translate(a.cx,a.cy); ctx.scale(sc,sc); ctx.translate(-a.cx,-a.cy); }); }
   }
 }
 /** Swap the colours of `n` random tiles for a moment (accent reaction). */
