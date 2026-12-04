@@ -73,4 +73,15 @@ withFile("granular-file", 2, 1, 0, .5, .3);
 withFile("wavetable-file", 0, 0, 4, .5, 0);
 console.log(`      file analysis in WASM: ${x.ae_sound_hz().toFixed(2)} Hz, cut ${x.ae_sound_cut()}, ${x.ae_sound_cycles()} cycles`);
 x.ae_sound_build(0);
+
+// Phase 4: Squelch through a ladder, then a comb Filter 2 in series, 2x oversampled.
+{
+  x.ae_init(SR);
+  squelch.forEach(([n,g,a,s], i) => x.ae_set_step(i, n, g, a, s));
+  set("filter2.type", 7); set("filter2.cutoff", 330); set("filter2.res", 18); set("filter.model", 1); set("filter.oversample", 1);
+  x.ae_process(64); x.ae_play();
+  const n = SR*2, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  compare("filters", "out/filters.wav", out);
+}
 process.exit(failed ? 1 : 0);

@@ -36,7 +36,7 @@ public:
     // ---- message thread, called by the editor ----
     void handleUiMessage(const juce::var& message);
     juce::var stateForUi() const;        // {name, params:{id:value}, pattern:[...], playing}
-    juce::var telemetryForUi();          // {fc, steps:[{i,acc}], scope:[...], params:{changed}}
+    juce::var telemetryForUi();          // {fc, fc2, steps:[{i,acc}], scope:[...], params:{changed}}
     juce::var loadSoundFromUi(const juce::var& message);  // {name, data: base64 16-bit PCM} -> the analysis
     void freeOldSounds();
 
@@ -75,7 +75,7 @@ private:
     juce::AbstractFifo scopeFifo_{8192};
     std::array<float, 8192> scopeData_{};
     std::array<float, 2048> scopeView_{};  // message thread: most recent samples
-    std::atomic<float> cutoff_{420.f};
+    std::atomic<float> cutoff_{420.f}, cutoff2_{1200.f};
     std::atomic<int> voices_{0};
     uint32_t lastStepCount_ = 0;
 

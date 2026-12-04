@@ -20,10 +20,14 @@ ifeq ($(shell uname),Darwin)
   endif
 endif
 
-CORE := core/engine.cpp core/engines.cpp
-HDRS := core/engine.h core/engines.h core/params.gen.h
+# The tests keep several Engines (about 0.6 MB each) on main's stack.
+ifeq ($(shell uname),Darwin)
+  TEST_LDFLAGS := -Wl,-stack_size,0x4000000
+endif
+CORE := core/engine.cpp core/engines.cpp core/filters.cpp
+HDRS := core/engine.h core/engines.h core/filters.h core/params.gen.h
 WASM := docs/wasm/acid-engineer.wasm
-EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off,ae_sound_data,ae_sound_max,ae_sound_build,ae_sound_hz,ae_sound_root,ae_sound_cut,ae_sound_cycles
+EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off,ae_cutoff2,ae_sound_data,ae_sound_max,ae_sound_build,ae_sound_hz,ae_sound_root,ae_sound_cut,ae_sound_cycles
 
 .PHONY: all test wasm equiv params clean plugin
 all: params test wasm equiv
@@ -34,7 +38,7 @@ core/params.gen.h: docs/js/params.json tools/gen_params.py
 
 build/native_test: tests/native_test.cpp $(CORE) $(HDRS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -o $@ tests/native_test.cpp $(CORE)
+	$(CXX) $(CXXFLAGS) -o $@ tests/native_test.cpp $(CORE) $(TEST_LDFLAGS)
 
 test: build/native_test
 	@mkdir -p out

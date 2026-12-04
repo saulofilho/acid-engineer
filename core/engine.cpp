@@ -1,11 +1,11 @@
 #include "engine.h"
 #include <cmath>
+#include <new>
 
 namespace ae {
 namespace {
 
 constexpr float kBaseHz = 55.f;  // A1 = step note 0
-constexpr double kPi = 3.14159265358979323846;
 constexpr int kControlRate = 16;  // samples between filter / smoothing updates
 constexpr float kStealFade = .002f;  // seconds a stolen voice takes to fade out
 constexpr float kSmoothTime = .02f;  // knob smoothing time constant
@@ -19,13 +19,6 @@ inline float polyblep(double t, double dt) {
 // Per-sample coefficient for a one-pole approach with time constant tau.
 inline float poleFor(float tau, float sr) { return std::exp(-1.f / (tau * sr)); }
 inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-// Cheap tanh for the ladder's feedback path (exact enough, monotonic, ±1 beyond ±3).
-inline float softClip(float x) {
-    if (x > 3.f) return 1.f;
-    if (x < -3.f) return -1.f;
-    const float x2 = x * x;
-    return x * (27.f + x2) / (27.f + 9.f * x2);
-}
 
 }  // namespace
 
@@ -67,25 +60,35 @@ void Voice::steal(float hz, float peak, float accent, float envMod, float envDec
 }
 
 void Voice::updateFilter(const Shared& g) {
-    fc_ = g.cutoff + envDelta_ * std::exp(-envT_ / envTau_);
-    const float fc = clampf(fc_, 20.f, g.sr * .45f);
-    if (g.ladder) {
-        const float wc = std::tan(float(kPi) * fc / g.sr);
-        G_ = wc / (1.f + wc);
-        beta_ = 1.f / (1.f + wc);
-        k_ = 3.88f * g.res / 24.f;      // 0..24 dB -> feedback 0..3.88 (rings near the top)
-    } else {
-        const double w0 = 2.0 * kPi * fc / g.sr;
-        const double q = std::pow(10.0, g.res / 20.0);  // Web Audio lowpass Q is in dB
-        const double cw = std::cos(w0), alpha = std::sin(w0) / (2.0 * q), a0 = 1.0 + alpha;
-        b0_ = float((1.0 - cw) / 2.0 / a0);
-        b1_ = float((1.0 - cw) / a0);
-        b2_ = b0_;
-        a1_ = float(-2.0 * cw / a0);
-        a2_ = float((1.0 - alpha) / a0);
+    if (g.os != os_) {  // a new rate: clear the filters and the halfband stages
+        os_ = g.os;
+        f1_.reset(); f2_.reset();
+        for (Halfband& h : up_) h.reset();
+        for (Halfband& h : down_) h.reset();
+    }
+    const float rate = g.sr * float(os_);
+    const float e = std::exp(-envT_ / envTau_);
+    fc_ = g.cutoff + envDelta_ * e;
+    f1_.set(g.type1, clampf(fc_, 20.f, g.sr * .45f), g.res, rate);
+    if (g.type2 >= 0) {
+        // Filter 2's envelope: up to 5 octaves above its cutoff, the same shape as Filter 1's.
+        fc2_ = g.cutoff2 * std::pow(2.f, g.env2 * 5.f * e);
+        f2_.set(g.type2, clampf(fc2_, 20.f, g.sr * .45f), g.res2, rate);
     }
     ampFor(g);
     if (g.ob.level > 0.f) oscb_.control(hz_, g.sr, g.ob);
+}
+
+float Voice::section(float x, const Shared& g) {
+    float y = f1_.process(x);
+    if (g.type2 >= 0) {
+        if (g.routing == kRouteSeries) y = f2_.process(y);
+        else {
+            const float y2 = f2_.process(x);
+            y = g.routing == kRouteParallel ? .5f * (y + y2) : y + (y2 - y) * g.morph;
+        }
+    }
+    return std::tanh(g.driveK * y) * g.driveNorm;
 }
 
 // ADSR coefficients follow the knobs while a note sounds.
@@ -116,21 +119,21 @@ float Voice::render(const Shared& g) {
     x *= g.levelA;
     if (g.ob.level > 0.f) x += g.ob.level * oscb_.render(hz_, g.sr, g.ob);
 
-    float y;
-    if (g.ladder) {
-        // y4 = G^4 u + S, with S from the stage states; solve for u, then saturate it.
-        const float G = G_, b = beta_;
-        const float S = G * G * G * b * s_[0] + G * G * b * s_[1] + G * b * s_[2] + b * s_[3];
-        const float G4 = G * G * G * G;
-        float u = softClip(((1.f + .5f * k_) * x - k_ * S) / (1.f + k_ * G4));
-        for (float& s : s_) { const float v = (u - s) * G; u = v + s; s = u + v; }
-        y = u;
-    } else {
-        y = b0_ * x + z1_;
-        z1_ = b1_ * x - a1_ * y + z2_;
-        z2_ = b2_ * x - a2_ * y;
+    float shaped;
+    if (os_ == 1) shaped = section(x, g);
+    else {
+        // Up to 2x (and 4x), run the section at the high rate, back down.
+        float a0, a1;
+        up_[0].up(x, a0, a1);
+        if (os_ == 2) shaped = down_[0].down(section(a0, g), section(a1, g));
+        else {
+            float b0, b1, c0, c1;
+            up_[1].up(a0, b0, b1);
+            up_[1].up(a1, c0, c1);
+            shaped = down_[0].down(down_[1].down(section(b0, g), section(b1, g)),
+                                   down_[1].down(section(c0, g), section(c1, g)));
+        }
     }
-    const float shaped = std::tanh(g.driveK * y) * g.driveNorm;
 
     switch (stage_) {
         case kAttack:
@@ -160,8 +163,11 @@ float Voice::render(const Shared& g) {
 
 void Engine::init(float sampleRate) {
     buildSources();
+    buildHalfband();
     const Sound* sound = g_.ob.sound;
-    *this = Engine{};
+    // Back to the defaults in place: an Engine is too big (comb delay lines) for a temporary on the stack.
+    this->~Engine();
+    new (this) Engine();
     g_.ob.sound = sound;
     g_.sr = sampleRate;
     for (int i = 0; i < kParamCount; ++i) setParam(i, kParams[i].def);
@@ -208,7 +214,14 @@ void Engine::smooth(bool jump) {
     g_.driveK = k + (g_.driveK - k) * c;
     if (jump || g_.driveK != k0) g_.driveNorm = 1.f / std::tanh(g_.driveK);
     g_.square = p_[kOscWave] >= .5f;
-    g_.ladder = p_[kFilterModel] >= .5f;
+    g_.type1 = choiceOf(p_[kFilterModel]);
+    g_.type2 = choiceOf(p_[kFilter2Type]) - 1;
+    g_.cutoff2 = p_[kFilter2Cutoff] + (g_.cutoff2 - p_[kFilter2Cutoff]) * c;
+    g_.res2 = p_[kFilter2Res] + (g_.res2 - p_[kFilter2Res]) * c;
+    g_.env2 = p_[kFilter2Env];
+    g_.routing = choiceOf(p_[kFilter2Routing]);
+    g_.morph = p_[kFilter2Morph] + (g_.morph - p_[kFilter2Morph]) * c;
+    g_.os = 1 << choiceOf(p_[kFilterOversample]);
     g_.attack = p_[kAmpAttack];
     g_.decay = p_[kAmpDecay];
     g_.sustain = p_[kAmpSustain];

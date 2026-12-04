@@ -207,6 +207,42 @@
       <div class="card demo" data-demo="sample"></div>
     </div>
   </section>
+
+  <section class="hsec" id="svf" aria-labelledby="h-svf">
+    <div class="sechead"><span class="no">15</span><h2 id="h-svf">One filter, four outputs</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A <b>state-variable filter</b> is two integrators in a loop. Read it at different points and the same circuit is four filters: <b>lowpass</b> (below the cutoff), <b>highpass</b> (above it), <b>bandpass</b> (around it) and <b>notch</b> (everything but it).</p>
+        <p>Res narrows the band around the cutoff. In the lowpass and highpass it makes a peak; the bandpass and notch here are scaled so the centre stays at the same loudness and only the width changes.</p>
+        <p class="mono small">In the core: the TPT form (Zavalishin; Simper's equations), the analog filter through the bilinear transform with the cutoff prewarped, so it stays in tune up to Nyquist. Q = 0.707 × 10^(res/20).</p>
+      </div>
+      <div class="card demo" data-demo="svf"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="combformant" aria-labelledby="h-combformant">
+    <div class="sechead"><span class="no">16</span><h2 id="h-combformant">Comb and formant</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A <b>comb</b> filter adds the sound to a copy of itself one period of the cutoff later, and feeds that back. Every multiple of the cutoff comes back in step and grows; everything between cancels. The response looks like the teeth of a comb, and it rings at a pitch, like a string.</p>
+        <p>A <b>formant</b> filter imitates a mouth. Each vowel has a few bands where the voice is strong, its formants: for "a" around 730 and 1090 Hz, for "i" around 270 and 2290 Hz. Three bandpasses sit on them, and the cutoff slides from one vowel to the next.</p>
+        <p class="mono small">In the core: comb y = x + fb · y[n − fs/fc] with fb = 0.985 × res / 24 and an interpolated delay; formant = three state-variable bandpasses with gains 1, 0.6, 0.35.</p>
+      </div>
+      <div class="card demo" data-demo="combformant"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="routing" aria-labelledby="h-routing">
+    <div class="sechead"><span class="no">17</span><h2 id="h-routing">Two filters and oversampling</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>With two filters the question is how to connect them. In <b>series</b> the second filters what the first let through, so their responses multiply. In <b>parallel</b> both hear the same input and are averaged. <b>Morph</b> crossfades from one to the other.</p>
+        <p>The drive after the filters bends the wave, which adds harmonics. Some land above half the sample rate, which a digital signal cannot hold: they <b>fold back</b> to frequencies that are not multiples of the note (red lines). <b>Oversampling</b> runs the filters and the drive at 2 or 4 times the rate, then removes everything too high before coming back down.</p>
+        <p class="mono small">In the core: 2x stages of a 31-tap halfband FIR (Kaiser window), cascaded for 4x; the filters run at the higher rate with their cutoffs recomputed for it.</p>
+      </div>
+      <div class="card demo" data-demo="routing"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

@@ -13,10 +13,16 @@
 // Phase 3: each voice also has an Osc B (engines.h): wavetable, harmonic,
 // granular, modal or sample, mixed with Osc A before the filter. A loaded
 // file (Sound) feeds the "file" wavetable and the granular and sample source.
+//
+// Phase 4: two filters per voice (filters.h). Filter 1 is the acid filter the
+// face draws; Filter 2 (off by default) sits after it (series), beside it
+// (parallel) or is crossfaded with it (morph). The filters and the drive can
+// run 2x or 4x oversampled.
 #pragma once
 #include <cstdint>
 #include "params.gen.h"
 #include "engines.h"
+#include "filters.h"
 
 namespace ae {
 
@@ -35,7 +41,10 @@ struct Step {
 struct Shared {
     float sr = 48000.f;
     float cutoff = 420.f, res = 16.f, driveK = 1.f, driveNorm = 1.f;
-    bool ladder = false, square = false;
+    bool square = false;
+    int type1 = kFt2Pole, type2 = -1;            // -1: Filter 2 off
+    float cutoff2 = 1200.f, res2 = 6.f, env2 = 0.f, morph = .5f;
+    int routing = kRouteSeries, os = 1;          // oversampling factor 1, 2 or 4
     float attack = .003f, decay = .3f, sustain = 1.f, release = .036f;
     float levelA = 1.f;   // Osc A into the filter (osc.level / 0.8, so the default is 1)
     OscbShared ob;        // Osc B
@@ -54,12 +63,14 @@ public:
     bool active() const { return stage_ != kIdle || fade_ > 0; }
     bool releasing() const { return stage_ == kRelease; }
     float cutoffNow() const { return fc_; }
+    float cutoff2Now() const { return fc2_; }
 
     int midi = -1;          // key that owns it (poly), -1 for none
     uint32_t order = 0;     // start order, for stealing the oldest
 
 private:
     void ampFor(const Shared& g);
+    float section(float x, const Shared& g);  // the filters and the drive, at the oversampled rate
 
     OscB oscb_;
     float accent_ = 0.f;
@@ -77,12 +88,11 @@ private:
     int fade_ = 0, fadeLen_ = 1;
     float pHz_ = 0.f, pPeak_ = 0.f, pAccent_ = 0.f, pEnv_ = 0.f, pDecay_ = 0.f;
 
-    // filter envelope: fc = cutoff + delta * exp(-t / tau)
-    float envDelta_ = 0.f, envTau_ = .1f, envT_ = 1e9f, fc_ = 420.f;
-    // 2-pole RBJ lowpass (transposed direct form II)
-    float b0_ = 0.f, b1_ = 0.f, b2_ = 0.f, a1_ = 0.f, a2_ = 0.f, z1_ = 0.f, z2_ = 0.f;
-    // 4-pole ladder (zero-delay feedback, one-pole TPT stages)
-    float G_ = 0.f, beta_ = 1.f, k_ = 0.f, s_[4] = {};
+    // filter envelope: fc = cutoff + delta * exp(-t / tau); Filter 2 follows exp(-t / tau) too
+    float envDelta_ = 0.f, envTau_ = .1f, envT_ = 1e9f, fc_ = 420.f, fc2_ = 1200.f;
+    Filter f1_, f2_;
+    Halfband up_[2], down_[2];  // 2x stages: [0] base <-> 2x, [1] 2x <-> 4x
+    int os_ = 1;
 };
 
 class Engine {
@@ -111,6 +121,7 @@ public:
 
     // Telemetry for the UI.
     float cutoffNow() const { return v_[lastVoice_].cutoffNow(); }
+    float cutoff2Now() const { return v_[lastVoice_].cutoff2Now(); }
     int activeVoices() const;
     uint32_t stepCount() const { return stepCount_; }  // grows by one per sequencer step
     int lastStep() const { return lastStep_; }

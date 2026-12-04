@@ -10,7 +10,7 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 3, engines.** The site and the full interface are built (phase 0), `/play/`
+**Phase 4, filters.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
 Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
@@ -19,10 +19,13 @@ tables with FFT mipmaps), harmonic (additive), granular (on a source the core ma
 resonators). Phase 3b adds a sample engine and loading your own sound file (WAV, AIFF, FLAC, MP3, OGG;
 mono, 44.1 kHz, up to 6 s): the core finds its pitch (YIN) and cuts eight single cycles from it for a
 "file" wavetable, granular and sample can read it as their source, and presets (and the plugin's
-state) carry it as 16-bit PCM. The site has a Style picker (11 looks, each with its own face).
+state) carry it as 16-bit PCM. Phase 4 gives every voice two filters (Filter 1 and Filter 2) with eight
+types each: 2-pole, ladder, a state-variable filter's four outputs (lp, hp, bp, notch), comb and formant
+(vowels a e i o u); Filter 2 runs in series, parallel or morph with its own cutoff, res and envelope
+amount, and the filters plus drive can run at 2x or 4x oversampling through halfband FIR stages. The site has a Style picker (11 looks, each with its own face).
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
 grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
-and a How it works page. Next: phase 4 (filters) or phase 5 (modulation).
+and a How it works page. Next: phase 5 (modulation).
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`, the Osc B engines in `engines.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
@@ -74,7 +77,7 @@ mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
 cp -R "build-plugin/AcidEngineer_artefacts/Release/VST3/ACID ENGINEER.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~/Library/Audio/Plug-Ins/Components/
 ```
- Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (last run for phase 2; phase 3 not re-run yet), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+ Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (last run for phase 2; phases 3–4 not re-run yet), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
 To see the pages locally:
 

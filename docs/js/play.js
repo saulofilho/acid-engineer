@@ -18,7 +18,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 3;
+const LIVE = engine instanceof StandInEngine ? 0 : 4;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -102,8 +102,9 @@ function choice(p){
 const MODULES = [
   {id:"osc",    title:"Osc A",  kind:"saw",     pair:["red","yellow"]},
   {id:"filter", title:"Filter", kind:"rings",   pair:["violet","pink"], face:true},
-  {id:"amp",    title:"Amp",    kind:"tri",     pair:["green","yellow"], scope:true},
+  {id:"filter2",title:"Filter 2", kind:"check", pair:["pink","sky"]},
   {id:"oscb",   title:"Osc B",  kind:"sine",    pair:["blue","sky"]},
+  {id:"amp",    title:"Amp",    kind:"tri",     pair:["green","yellow"], scope:true},
   {id:"mod",    title:"Mod",    kind:"sq",      pair:["orange","violet"]},
   {id:"fx",     title:"FX",     kind:"stripes", pair:["pink","yellow"]},
 ];
@@ -378,7 +379,10 @@ function frame(t){
     if (q.acc){ faceHit(liveFaces); flip(stripTiles,4); }
     else if (q.i%4===0) flip(stripTiles,1);
   }
-  const fc = engine.cutoffNow(), d = mouthD(fc, state.v["filter.res"], state.v["filter.model"]);
+  // The face draws both filters together (Filter 2 at its live cutoff, when it is on).
+  const v = state.v, f2 = v["filter2.type"]==="off" ? null
+    : {model:v["filter2.type"], fc:engine.cutoff2Now?.() || v["filter2.cutoff"], res:v["filter2.res"], routing:v["filter2.routing"], morph:v["filter2.morph"]};
+  const fc = engine.cutoffNow(), d = mouthD(fc, v["filter.res"], v["filter.model"], f2);
   liveMouths.forEach(m=>m.setAttribute("d", d));
   const nv = engine.voices?.() ?? 0;
   readout.textContent = fmt(P.get("filter.cutoff"), fc) + ` · voices sounding: ${nv}`;

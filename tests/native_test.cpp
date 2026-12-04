@@ -1,7 +1,7 @@
 // Native tests for the core. Renders the Squelch pattern and checks the
 // output, the sequencer timing and the filter, then the phase 2 voice:
 // poly and stealing, ADSR, the ladder, smoothing; then the phase 3 Osc B
-// engines, and phase 3b's loaded sounds. Writes out/squelch.wav, out/oscb-*.wav
+// engines, phase 3b's loaded sounds and phase 4's filters. Writes out/squelch.wav, out/oscb-*.wav
 // and out/sound-src.f32 (the test sound, for the WASM equivalence test).
 #include <cmath>
 #include <cstdio>
@@ -9,6 +9,7 @@
 #include <vector>
 #include "engine.h"
 #include "engines.h"
+#include "filters.h"
 
 using ae::Engine;
 
@@ -308,6 +309,125 @@ int main() {
     writeWav("out/oscb-wavetable-file.wav", wf, sr);
     Engine keep; keep.init(sr); keep.setSound(&snd); keep.init(sr);
     CHECK(keep.sound() == &snd, "init() keeps the loaded Sound");
+
+    // ---------- phase 4: filters ----------
+    // Gain (dB) of one filter type for a sine at f, after it settles.
+    auto gainDb = [&](int type, float fc, float res, float f, float rate = 48000.f) {
+        static ae::Filter flt;  // big (comb line): not on the stack
+        flt = ae::Filter{}; flt.set(type, fc, res, rate);
+        double in = 0, outp = 0; const int n = int(rate), skip = n / 2;
+        for (int i = 0; i < n; ++i) {
+            const float x = float(std::sin(kTau * f * i / rate)), y = flt.process(x);
+            if (i >= skip) { in += double(x) * x; outp += double(y) * y; }
+        }
+        return 10.0 * std::log10(outp / in + 1e-30);
+    };
+    // 27. The state-variable outputs: lowpass, highpass, bandpass and notch, at 1 kHz.
+    {
+        const double lpL = gainDb(ae::kFtLowpass, 1000, 0, 100), lpH = gainDb(ae::kFtLowpass, 1000, 0, 8000);
+        const double hpL = gainDb(ae::kFtHighpass, 1000, 0, 100), hpH = gainDb(ae::kFtHighpass, 1000, 0, 8000);
+        const double bpC = gainDb(ae::kFtBandpass, 1000, 12, 1000), bpO = gainDb(ae::kFtBandpass, 1000, 12, 8000);
+        const double ntC = gainDb(ae::kFtNotch, 1000, 0, 1000), ntO = gainDb(ae::kFtNotch, 1000, 0, 125);
+        CHECK(std::fabs(lpL) < 1 && lpH < -30, "svf lp: 100 Hz %.1f dB, 8 kHz %.1f dB", lpL, lpH);
+        CHECK(std::fabs(hpH) < 1 && hpL < -30, "svf hp: 8 kHz %.1f dB, 100 Hz %.1f dB", hpH, hpL);
+        CHECK(std::fabs(bpC) < .5 && bpO < -20, "svf bp: unity at the centre (%.2f dB), 3 octaves up %.1f dB", bpC, bpO);
+        CHECK(ntC < -40 && std::fabs(ntO) < 1, "svf notch: %.1f dB at the centre, %.2f dB 3 octaves down", ntC, ntO);
+        const double l1 = gainDb(ae::kFt2Pole, 1000, 0, 8000), l4 = gainDb(ae::kFtLadder, 1000, 0, 8000);
+        CHECK(l4 < l1 - 15, "ladder falls faster than the 2-pole (8 kHz: %.1f vs %.1f dB)", l4, l1);
+    }
+    // 28. Comb: peaks at the cutoff's multiples, dips between them.
+    {
+        const double on = gainDb(ae::kFtComb, 200, 20, 600), off = gainDb(ae::kFtComb, 200, 20, 500);
+        CHECK(on - off > 15, "comb at 200 Hz: 600 Hz %.1f dB, 500 Hz %.1f dB", on, off);
+    }
+    // 29. Formant: the cutoff picks the vowel. "a" passes its F1 (730 Hz); "i" moves energy to 2290 Hz.
+    {
+        const float fa = 60.f, fi = 60.f * std::pow(50.f, .5f);  // positions 0 (a) and 2 (i)
+        const double a730 = gainDb(ae::kFtFormant, fa, 12, 730), a2290 = gainDb(ae::kFtFormant, fa, 12, 2290);
+        const double i730 = gainDb(ae::kFtFormant, fi, 12, 730), i2290 = gainDb(ae::kFtFormant, fi, 12, 2290);
+        CHECK(a730 > a2290 + 6 && i2290 > i730 + 6, "formant: a favours 730 Hz (%.1f vs %.1f dB), i favours 2290 Hz (%.1f vs %.1f dB)", a730, a2290, i2290, i730);
+    }
+    // 30. Halfband: a down-sampled 5 kHz sine (at 96 kHz) passes; 40 kHz, above the new Nyquist, is gone.
+    {
+        ae::buildHalfband();
+        auto through = [&](float f) { ae::Halfband h; double in = 0, o = 0;
+            for (int i = 0; i < 48000; ++i) { const float x0 = float(std::sin(kTau * f * (2 * i) / 96000.0)), x1 = float(std::sin(kTau * f * (2 * i + 1) / 96000.0));
+                const float y = h.down(x0, x1); if (i > 1000) { in += x0 * x0; o += y * y; } }
+            return 10.0 * std::log10(o / in); };
+        const double pass = through(5000.f), stop = through(40000.f);
+        CHECK(std::fabs(pass) < .1 && stop < -50, "halfband: 5 kHz %.2f dB, 40 kHz %.1f dB", pass, stop);
+    }
+    // 31. Oversampling: hard drive on a high note aliases less at 2x and 4x.
+    auto aliasDb = [&](float os) {
+        Engine o; o.init(sr);
+        o.setParam(ae::kFilterCutoff, 3000.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+        o.setParam(ae::kAmpDrive, 1.f); o.setParam(ae::kAmpSustain, 1.f); o.setParam(ae::kFilterOversample, os);
+        render(o, 64); o.noteOn(33 + 36 + 7);  // E5, 1318.5 Hz: few harmonics fit, many fold back
+        auto x = render(o, 9600);
+        // Energy away from the harmonics (aliases land between them) over the total, with a Hann window.
+        const int N = 4096, a0 = 4800; const double f0 = 55.0 * std::pow(2.0, 43.0 / 12.0);
+        double tot = 0, alias = 0;
+        for (int k = 1; k < N / 2; ++k) {
+            double re = 0, im = 0; const double f = double(k) * sr / N;
+            for (int i = 0; i < N; ++i) { const double w = .5 - .5 * std::cos(kTau * i / N), v = x[size_t(a0 + i)] * w; re += v * std::cos(kTau * k * i / N); im -= v * std::sin(kTau * k * i / N); }
+            const double pw = re * re + im * im, h = f / f0, dist = std::fabs(h - std::round(h)) * f0;
+            tot += pw; if (dist > 60.0) alias += pw;
+        }
+        return 10.0 * std::log10(alias / tot);
+    };
+    {
+        const double a1 = aliasDb(0.f), a2 = aliasDb(1.f), a4 = aliasDb(2.f);
+        CHECK(a2 < a1 - 6 && a4 < a2 - 3, "oversampling: aliasing %.1f dB at 1x, %.1f at 2x, %.1f at 4x", a1, a2, a4);
+    }
+    // A saw through both filters, filter open, no drive; Filter 2 as given.
+    auto two = [&](float type2, float cut2, float res2, float routing, float morph, float env2, size_t n) {
+        Engine o; o.init(sr);
+        o.setParam(ae::kFilterCutoff, 3000.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+        o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f);
+        o.setParam(ae::kFilter2Type, type2); o.setParam(ae::kFilter2Cutoff, cut2); o.setParam(ae::kFilter2Res, res2);
+        o.setParam(ae::kFilter2Routing, routing); o.setParam(ae::kFilter2Morph, morph); o.setParam(ae::kFilter2Env, env2);
+        render(o, 9600);  // let the smoothing settle
+        o.noteOn(45); return render(o, n); };
+    // 32. Routing: series hp removes the lows; morph 0 is Filter 1 alone, morph 1 is Filter 2 alone.
+    {
+        const double off = rmsOf(two(0, 2000, 0, 0, .5f, 0, 9600), 4800, 9600);
+        const double ser = rmsOf(two(1 + ae::kFtHighpass, 2000, 0, 0, .5f, 0, 9600), 4800, 9600);
+        const double m0 = rmsOf(two(1 + ae::kFtBandpass, 2000, 12, 2, 0, 0, 9600), 4800, 9600);
+        const double m1 = rmsOf(two(1 + ae::kFtBandpass, 2000, 12, 2, 1, 0, 9600), 4800, 9600);
+        const double par = rmsOf(two(1 + ae::kFtBandpass, 2000, 12, 1, .5f, 0, 9600), 4800, 9600);
+        CHECK(ser < off * .5, "series: a 2 kHz highpass after Filter 1 removes the lows (rms %.3f vs %.3f)", ser, off);
+        CHECK(std::fabs(m0 / off - 1.0) < .01 && m1 < off * .5, "morph: 0 is Filter 1 (%.3f vs %.3f), 1 is the bandpass (%.3f)", m0, off, m1);
+        CHECK(par < off && par > m1, "parallel: between the two (%.3f)", par);
+    }
+    // 33. Filter 2's envelope opens it at the note and closes with Filter 1's decay.
+    {
+        auto x = two(1 + ae::kFtLowpass, 150, 0, 0, .5f, 1.f, size_t(sr));
+        // brightness: the slope's rms over the signal's rms (high harmonics make the slope steep)
+        auto bright = [&](size_t a, size_t b) { double d = 0, v = 0; for (size_t i = a + 1; i < b; ++i) { d += double(x[i] - x[i - 1]) * (x[i] - x[i - 1]); v += double(x[i]) * x[i]; } return std::sqrt(d / v); };
+        const double early = bright(200, 2400), late = bright(size_t(sr * .8), size_t(sr * .8) + 2200);
+        CHECK(early > late * 2, "Filter 2 env: brighter at the note (%.3f) than later (%.3f)", early, late);
+    }
+    // 34. Every type in either slot, at every oversampling, stays finite and sounding.
+    {
+        bool ok = true; int bad = -1;
+        for (int t = 0; t < ae::kFtCount && ok; ++t)
+            for (int q = 0; q < 3 && ok; ++q) {
+                Engine o; o.init(sr); o.setParam(ae::kFilterModel, float(t)); o.setParam(ae::kFilter2Type, float(1 + (t + 3) % ae::kFtCount));
+                o.setParam(ae::kFilter2Cutoff, 900.f); o.setParam(ae::kFilterOversample, float(q)); o.setParam(ae::kFilterRes, 24.f);
+                loadSquelch(o); o.play(); auto x = render(o, 24000);
+                double r = rmsOf(x, 4800, 24000); for (float v : x) ok = ok && std::isfinite(v) && std::fabs(v) < 2.f;
+                ok = ok && r > 1e-3; if (!ok) bad = t * 10 + q;
+            }
+        CHECK(ok, "all filter types x oversampling: finite, in range, sounding%s", ok ? "" : " (failed)");
+        if (!ok) std::printf("      first failure: type %d, oversampling %d\n", bad / 10, bad % 10);
+    }
+    // For the WASM equivalence test: Squelch through a comb Filter 2 in series, 2x.
+    {
+        Engine o; o.init(sr); loadSquelch(o);
+        o.setParam(ae::kFilter2Type, float(1 + ae::kFtComb)); o.setParam(ae::kFilter2Cutoff, 330.f); o.setParam(ae::kFilter2Res, 18.f);
+        o.setParam(ae::kFilterModel, float(ae::kFtLadder)); o.setParam(ae::kFilterOversample, 1.f);
+        render(o, 64); o.play(); writeWav("out/filters.wav", render(o, size_t(sr * 2)), sr);
+    }
 
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);

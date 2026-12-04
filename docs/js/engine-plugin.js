@@ -2,7 +2,7 @@
 // talks to the AudioProcessor through window.__JUCE__.backend events.
 // Same engine interface as engine.js and engine-wasm.js.
 //   page -> plugin: event "ae" {type: param | step | note | play | stop | name | hello | sound}
-//   plugin -> page: event "tele" {fc, voices, steps:[{i,acc}], scope:[...], params?:{changed}}
+//   plugin -> page: event "tele" {fc, fc2, voices, steps:[{i,acc}], scope:[...], params?:{changed}}
 //                   event "state" {name, params, pattern, playing, sound?:{name, data, info}}
 //                   event "soundInfo" {hz, root, cut, cycles}, after a sound is built
 // A loaded sound travels as base64 16-bit PCM (sound.js) and is saved with the host's state.
@@ -19,7 +19,7 @@ export class PluginEngine {
     this.soundB64 = ""; this.soundInfo = null; this.onSoundInfo = null;
     this.backend = window.__JUCE__.backend;
     this.backend.addEventListener("tele", m => {
-      this.fc = m.fc; this.nVoices = m.voices || 0;
+      this.fc = m.fc; this.fc2 = m.fc2; this.nVoices = m.voices || 0;
       if (m.steps) this.events.push(...m.steps);
       if (m.scope) this.scopeBuf = m.scope;
       if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
@@ -67,6 +67,7 @@ export class PluginEngine {
   stop(){ this.playing = false; this._send({type:"stop"}); this.events.length = 0; }
   poll(){ const out = this.events; this.events = []; return out; }
   cutoffNow(){ return this.fc; }
+  cutoff2Now(){ return this.fc2 || this.v["filter2.cutoff"]; }
   voices(){ return this.nVoices || 0; }
   scope(buf){
     if (!this.scopeBuf) return false;

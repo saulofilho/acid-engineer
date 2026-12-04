@@ -60,7 +60,7 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
       this.blocks = 0;
       const scope = new Float32Array(SCOPE*2);
       scope.set(this.ring.subarray(this.ringPos)); scope.set(this.ring.subarray(0, this.ringPos), this.ring.length-this.ringPos);
-      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), voices:x.ae_voices?.() ?? 0, steps:this.steps, scope}, [scope.buffer]);
+      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), fc2:x.ae_cutoff2?.() ?? 0, voices:x.ae_voices?.() ?? 0, steps:this.steps, scope}, [scope.buffer]);
       this.steps = [];
     }
     return true;

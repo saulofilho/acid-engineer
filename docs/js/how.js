@@ -1,6 +1,6 @@
 // /how/ — How it works. Each section has a small demo: a drawing made from the same
 // formulas as core/engine.cpp, a control or two, and a Listen button played by the core.
-import {C, f1, lpDb, ladderDb, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion, rng32 as rng} from "./art.js";
+import {C, f1, lpDb, ladderDb, filterDb, chainDb, formantPos, faceInner, poster, LOCKUP, mount, stepAnims, flip, grain, skinFor, reduceMotion, rng32 as rng} from "./art.js";
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 
@@ -530,6 +530,84 @@ demo("sample", {
       <rect x="${cx0}" y="${by0}" width="${cx1-cx0}" height="${by1-by0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="2"/>${path(cyc, C.ink, 2.5)}
       <text x="${cx0}" y="${by0-6}" class="ax">ONE CUT CYCLE</text>`,
       H, `Sample: a ${s.tone} pluck, its pitch found at ${hz.toFixed(1)} Hz, eight cycles cut from it`);
+  },
+});
+
+/* ---------- phase 4: filters (core/filters.cpp) ---------- */
+const respBox = (x0, x1, y0, y1, curves, fc, label) => {
+  const dbY = db => y0 + (24-Math.max(-48,Math.min(24,db)))*(y1-y0)/72;
+  const curve = fn => { const pts=[]; for (let i=0;i<=220;i++){ const f = 30*Math.pow(16000/30, i/220); pts.push([logX(f,x0,x1), dbY(fn(f))]); } return pts; };
+  return `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
+    <line x1="${x0}" y1="${f1(dbY(0))}" x2="${x1}" y2="${f1(dbY(0))}" stroke="${C.ink}" stroke-opacity=".3" stroke-width="2" stroke-dasharray="4 4"/>
+    ${curves.map(([fn,col,w,extra])=>path(curve(fn), col, w, extra||"")).join("")}
+    ${fc ? `<line x1="${f1(logX(fc,x0,x1))}" y1="${y0}" x2="${f1(logX(fc,x0,x1))}" y2="${y1}" stroke="${C.pink}" stroke-width="3"/>` : ""}
+    ${freqAxis(y1, x0, x1)}<text x="${x0}" y="${y0-6}" class="ax">${label}</text>`;
+};
+const SVF_OUT = ["lp","hp","bp","notch"];
+demo("svf", {
+  tour: "svf",
+  controls: [{id:"out", label:"Output", choices:SVF_OUT, value:"bp"},
+             {id:"q", label:"Res", min:0, max:24, step:.1, value:12, fmt:v=>(+v).toFixed(1)+" dB"}],
+  params: s => ({"filter.model":s.out, "filter.res":s.q, "filter.cutoff":500, "filter.env":.7, "filter.decay":.4, "amp.drive":.15}),
+  listen: s => loopFor(squelch.pattern, 128, 1)(),
+  draw: s => {
+    const fc = 1000;
+    const curves = SVF_OUT.map(o => [f=>filterDb(f, fc, s.q, o), o===s.out ? C.violet : C.ink, o===s.out ? 5 : 2, o===s.out ? "" : 'stroke-opacity=".3"']);
+    const face = `<g transform="translate(318 62) scale(.4)">${faceInner({fc:900, q:s.q, model:s.out})}</g>`;
+    return svg(respBox(10, 300, 24, 190, curves, fc, `${s.out.toUpperCase()} (BOLD) · THE OTHER THREE OUTPUTS (FAINT)`) + face,
+      H, `State-variable ${s.out} at 1 kHz with ${(+s.q).toFixed(1)} dB resonance`);
+  },
+});
+const VOWEL = "aeiou";
+demo("combformant", {
+  tour: "comb",
+  controls: [{id:"t", label:"Type", choices:["comb","formant"], value:"comb"},
+             {id:"fc", label:"Cutoff", min:60, max:3000, step:1, value:220, fmt:fmtHz, log:true}],
+  params: s => ({"filter.model":s.t, "filter.cutoff":s.fc, "filter.res":s.t==="comb" ? 21 : 14, "filter.env":s.t==="comb" ? .15 : .5, "filter.decay":.5, "amp.drive":.1}),
+  listen: s => loopFor(squelch.pattern, 120, 1)(),
+  draw: s => {
+    const res = s.t==="comb" ? 21 : 14;
+    let extra = "";
+    if (s.t==="formant"){
+      const p = formantPos(s.fc), a = Math.min(4, Math.round(p));
+      extra = `<text x="360" y="120" text-anchor="middle" class="big" style="font-size:72px">${VOWEL[a]}</text><text x="360" y="150" text-anchor="middle" class="ax">VOWEL ${p.toFixed(1)} / 4</text>`;
+    } else {
+      extra = `<text x="360" y="104" text-anchor="middle" class="big" style="font-size:30px">${fmtHz(s.fc)}</text><text x="360" y="128" text-anchor="middle" class="ax">RINGS AT THE CUTOFF</text><text x="360" y="146" text-anchor="middle" class="ax">AND ITS MULTIPLES</text>`;
+    }
+    return svg(respBox(10, 300, 24, 190, [[f=>filterDb(f, s.fc, res, s.t), C.violet, 3.5]], s.t==="comb" ? s.fc : 0, s.t==="comb" ? "COMB: TEETH AT EVERY MULTIPLE" : "FORMANT: THREE BANDS OF A VOWEL") + extra,
+      H, s.t==="comb" ? `Comb filter tuned to ${fmtHz(s.fc)}` : `Formant filter on the vowel ${VOWEL[Math.min(4, Math.round(formantPos(s.fc)))]}`);
+  },
+});
+demo("routing", {
+  tour: "oversample",
+  controls: [{id:"r", label:"Routing", choices:["series","parallel","morph"], value:"series"},
+             {id:"os", label:"Oversample", choices:["1x","4x"], value:"1x"}],
+  params: s => ({"filter.model":"lp", "filter.cutoff":2400, "filter.res":6, "filter.env":.2,
+    "filter2.type":"bp", "filter2.cutoff":900, "filter2.res":10, "filter2.routing":s.r, "filter2.morph":.5,
+    "filter.oversample":s.os, "amp.drive":1, "osc.wave":"saw"}),
+  listen: async s => { await engine.noteOn(88); clearTimeout(noteT); noteT = setTimeout(()=>engine.noteOff(88), 1400); return 2; },
+  draw: s => {
+    const f2 = {model:"bp", fc:900, res:10, routing:s.r, morph:.5};
+    const top = respBox(10, 410, 22, 84, [
+      [f=>filterDb(f, 2400, 6, "lp"), C.ink, 2, 'stroke-opacity=".35" stroke-dasharray="5 4"'],
+      [f=>filterDb(f, 900, 10, "bp"), C.ink, 2, 'stroke-opacity=".35" stroke-dasharray="2 4"'],
+      [f=>chainDb(f, 2400, 6, "lp", f2), C.violet, 4]], 0, `LP 2.4 KHZ + BP 900 HZ, ${s.r.toUpperCase()} (SOLID)`);
+    // A hard-driven E6 (1318.5 Hz): harmonics (ink) and what folds back above 24 kHz (red).
+    const f0 = 1318.5, fs = 48000, x0 = 10, x1 = 410, yb = 206, xs = f => x0 + (x1-x0)*f/24000;
+    const factor = s.os==="4x" ? 4 : 1;
+    let lines = "";
+    for (let k = 1; k <= 140; k += 2){
+      const f = k*f0, a = 1/k;
+      if (f < fs/2){ lines += `<line x1="${f1(xs(f))}" y1="${yb}" x2="${f1(xs(f))}" y2="${f1(yb - 66*Math.pow(a,.5))}" stroke="${C.ink}" stroke-width="3"/>`; continue; }
+      // Above Nyquist: at 1x it folds straight back; at 4x it is filtered away unless it is above 4x Nyquist too.
+      let att = 1;
+      if (factor > 1) att = f < fs*factor/2 ? .02 : .005;
+      const m = ((f % fs) + fs) % fs, fa = m > fs/2 ? fs - m : m, h = 66*Math.pow(a*att,.5);
+      if (h > 1) lines += `<line x1="${f1(xs(fa))}" y1="${yb}" x2="${f1(xs(fa))}" y2="${f1(yb-h)}" stroke="${C.red}" stroke-width="2.5"/>`;
+    }
+    return svg(`${top}<rect x="${x0}" y="128" width="${x1-x0}" height="${yb-128}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${lines}
+      <text x="${x0}" y="122" class="ax">DRIVEN E6 AT ${s.os.toUpperCase()}: HARMONICS · <tspan style="fill:${C.red}">FOLDED BACK</tspan> · 0–24 KHZ</text>`,
+      H, `Two filters in ${s.r}, and the spectrum of a driven note at ${s.os}`);
   },
 });
 

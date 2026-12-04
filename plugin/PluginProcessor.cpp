@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 3;
+constexpr int kCurrentPhase = 4;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -106,6 +106,7 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // 4. Telemetry.
     cutoff_.store(engine_.cutoffNow());
+    cutoff2_.store(engine_.cutoff2Now());
     voices_.store(engine_.activeVoices());
     if (engine_.stepCount() != lastStepCount_) {
         lastStepCount_ = engine_.stepCount();
@@ -231,6 +232,7 @@ juce::var AcidProcessor::stateForUi() const {
 juce::var AcidProcessor::telemetryForUi() {
     auto* root = new juce::DynamicObject();
     root->setProperty("fc", cutoff_.load());
+    root->setProperty("fc2", cutoff2_.load());
     root->setProperty("voices", voices_.load());
 
     juce::Array<juce::var> steps;

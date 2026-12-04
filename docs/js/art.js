@@ -46,14 +46,61 @@ export function ladderDb(f, fc, resDb){
   const re = a*a - b*b + k, im = 2*a*b;
   return 20*Math.log10((1+k/2)/Math.hypot(re, im));
 }
+/* Phase 4: every filter type as a complex response [re, im] at 48 kHz, as core/filters.cpp runs it,
+   so two filters can be combined in series (product), parallel (average) or morph (crossfade). */
+const FS = 48000;
+const cmul = (a, b) => [a[0]*b[0]-a[1]*b[1], a[0]*b[1]+a[1]*b[0]];
+const cdiv = (a, b) => { const d = b[0]*b[0]+b[1]*b[1]; return [(a[0]*b[0]+a[1]*b[1])/d, (a[1]*b[0]-a[0]*b[1])/d]; };
+export const FORMANTS = [[730,1090,2440],[530,1840,2480],[270,2290,3010],[570,840,2410],[300,870,2240]];
+export const formantPos = fc => 4*Math.log(Math.min(3000, Math.max(60, fc))/60)/Math.log(50);
+// The state-variable filter is the analog one through the bilinear transform: s = j tan(pi f / fs) / tan(pi fc / fs).
+function svfH(f, fc, k, out){
+  fc = Math.min(fc, FS*.45);
+  const W = Math.tan(Math.PI*Math.min(f, FS*.499)/FS)/Math.tan(Math.PI*fc/FS), den = [1-W*W, k*W];
+  const num = out==="lp" ? [1,0] : out==="hp" ? [-W*W,0] : out==="bp" ? [0,k*W] : [1-W*W,0];
+  return cdiv(num, den);
+}
+export function filterH(f, fc, res, model){
+  switch (model){
+    case "ladder": { const k=3.88*res/24, w=f/fc, a=[1,w], a2=cmul(a,a), a4=cmul(a2,a2); return cdiv([1+k/2,0], [a4[0]+k, a4[1]]); }
+    case "lp": case "hp": case "bp": case "notch": return svfH(f, fc, 1/(.70710678*Math.pow(10,res/20)), model);
+    case "comb": {
+      const D = Math.max(2, Math.min(4094, FS/Math.min(fc, FS*.45))), fb = .985*res/24, g = Math.sqrt(1-fb*fb), w = 2*Math.PI*f/FS;
+      return cdiv([g,0], [1-fb*Math.cos(w*D), fb*Math.sin(w*D)]);
+    }
+    case "formant": {
+      const p = formantPos(fc), a = Math.min(3, Math.floor(p)), t = p-a, k = 1/(2*Math.pow(10,res/40));
+      let h = [0,0];
+      [1,.6,.35].forEach((gain,i) => { const ff = FORMANTS[a][i]+(FORMANTS[a+1][i]-FORMANTS[a][i])*t, b = svfH(f, ff, k, "bp"); h = [h[0]+1.6*gain*b[0], h[1]+1.6*gain*b[1]]; });
+      return h;
+    }
+    default: {  // 2-pole RBJ
+      fc = Math.min(fc, FS*.45);
+      const Q=Math.pow(10,res/20), w0=2*Math.PI*fc/FS, cw=Math.cos(w0), al=Math.sin(w0)/(2*Q);
+      const b0=(1-cw)/2, b1=1-cw, b2=b0, a0=1+al, a1=-2*cw, a2=1-al;
+      const w=2*Math.PI*f/FS, c1=Math.cos(w), s1=Math.sin(w), c2=Math.cos(2*w), s2=Math.sin(2*w);
+      return cdiv([b0+b1*c1+b2*c2, -(b1*s1+b2*s2)], [a0+a1*c1+a2*c2, -(a1*s1+a2*s2)]);
+    }
+  }
+}
+const magDb = h => 10*Math.log10(h[0]*h[0]+h[1]*h[1]+1e-30);
 /** Response of the selected filter model, in dB. */
-export const filterDb = (f, fc, res, model) => model==="ladder" ? ladderDb(f, fc, res) : lpDb(f, fc, res);
+export const filterDb = (f, fc, res, model) => magDb(filterH(f, fc, res, model));
+/** Filter 1, then Filter 2 ({model, fc, res, routing, morph}, or null when off), in dB. */
+export function chainDb(f, fc, res, model, f2){
+  const h1 = filterH(f, fc, res, model);
+  if (!f2) return magDb(h1);
+  const h2 = filterH(f, f2.fc, f2.res, f2.model);
+  if (f2.routing==="series") return magDb(cmul(h1, h2));
+  const m = f2.routing==="parallel" ? .5 : f2.morph;
+  return magDb([h1[0]+(h2[0]-h1[0])*m, h1[1]+(h2[1]-h1[1])*m]);
+}
 // Mirrored response: passband = lips, roll-off lifts the corners, resonance peak = dimples.
-export function mouthD(fc, q, model){
+export function mouthD(fc, q, model, f2){
   const pts=[];
   for (let i=0;i<=48;i++){
     const u=i/24-1, f=35*Math.pow(16000/35,Math.abs(u));
-    const db=Math.max(-34,Math.min(24,filterDb(f,fc,q,model)));
+    const db=Math.max(-34,Math.min(24,chainDb(f,fc,q,model,f2)));
     pts.push([120+u*62, 150+.55*db-12*u*u]);
   }
   if (THEME.face==="pixel") return cellsD(pts, THEME.fp||{});

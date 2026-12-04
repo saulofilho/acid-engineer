@@ -19,7 +19,7 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 # The core: the same sources the WASM build uses.
-add_library(acid_core STATIC core/engine.cpp core/engines.cpp)
+add_library(acid_core STATIC core/engine.cpp core/engines.cpp core/filters.cpp)
 target_include_directories(acid_core PUBLIC core)
 
 juce_add_plugin(AcidEngineer
