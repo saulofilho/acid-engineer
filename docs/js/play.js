@@ -5,6 +5,7 @@ import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 import {PluginEngine} from "./engine-plugin.js";
 import {startTour, savedStep, tourIndex} from "./tour.js";
+import {decodeSound, toB64, fromB64, describe, drawWave, isAudio} from "./sound.js";
 
 grain();
 const $ = s => document.querySelector(s);
@@ -124,6 +125,56 @@ MODULES.forEach((m, mi) => {
   if (m.scope) body.insertAdjacentHTML("beforeend", `<canvas class="scope" id="scope" width="600" height="140" aria-hidden="true"></canvas>`);
   $("#rack").appendChild(sec);
 });
+
+/* ---------- Osc B sound (phase 3b): a loaded file ---------- */
+// One file per patch. The core makes it the "file" wavetable (eight cycles cut
+// from it) and the "file" source of granular and sample. It travels inside presets.
+const sound = {name:"", b64:"", data:null, seconds:0, info:null};
+const slot = document.createElement("div");
+slot.className = "sound"; slot.dataset.param = "oscb.sound";
+slot.innerHTML = `<canvas width="600" height="96" aria-hidden="true"></canvas>
+  <div class="sinfo"><b class="sname">No sound loaded</b><span class="mono sdesc"></span></div>
+  <div class="sbtn"><button type="button" class="btn sload">Load sound</button><button type="button" class="btn wh sclear" hidden>Clear</button></div>
+  <input type="file" accept="audio/*,.wav,.wave,.aif,.aiff,.flac,.mp3,.ogg" hidden>`;
+document.querySelector('section[aria-label="Osc B"] .mb').appendChild(slot);
+const sCv = slot.querySelector("canvas"), sInput = slot.querySelector("input");
+const SOUND_HINT = "Drop a sound file here or load one. It becomes the file table of wavetable and the file source of granular and sample.";
+function showSound(){
+  slot.querySelector(".sname").textContent = sound.data ? sound.name : "No sound loaded";
+  slot.querySelector(".sdesc").textContent = !sound.data ? SOUND_HINT : sound.info ? describe(sound.info, sound.seconds)
+    : engine.ctx === null ? `${sound.seconds.toFixed(1)} s · the core analyses it when the audio starts` : "Analysing…";
+  slot.querySelector(".sclear").hidden = !sound.data;
+  drawWave(sCv, sound.data, C.sky, C.ink);
+}
+engine.onSoundInfo = info => { sound.info = info; showSound(); };
+/** Give the engine a sound: from a file (data), from a preset (b64), or none. */
+function setSound(name, b64){
+  sound.name = name || "sound"; sound.b64 = b64 || ""; sound.info = null;
+  sound.data = b64 ? fromB64(b64) : null;  // what the engine plays: the 16-bit round trip
+  sound.seconds = sound.data ? sound.data.length/44100 : 0;
+  engine.loadSound?.(sound.data, sound.b64, sound.name);
+  showSound();
+}
+async function loadSoundFile(f){
+  if (!engine.loadSound){ status("Sound files need the C++ core."); return; }
+  status(`Reading ${f.name}…`);
+  try {
+    const {data, seconds} = await decodeSound(f);
+    if (!data.length) throw new Error("no audio in it");
+    setSound(f.name.replace(/\.[^.]+$/, "").slice(0, 40), toB64(data));
+    sound.seconds = seconds;
+    showSound(); persist();
+    status(`Loaded ${f.name} into Osc B.${seconds > 6 ? " Only the first 6 seconds are kept." : ""}`);
+  } catch (err){ status(`Could not read ${f.name} as audio (${err?.message || err}).`); }
+}
+slot.querySelector(".sload").addEventListener("click", () => sInput.click());
+sInput.addEventListener("change", e => { if (e.target.files[0]) loadSoundFile(e.target.files[0]); e.target.value = ""; });
+slot.querySelector(".sclear").addEventListener("click", () => { setSound("", ""); persist(); status("Cleared the sound: the file table and source fall back to the built-in ones."); });
+// Only the engines that use a file show the slot.
+const soundEngines = ["wavetable", "granular", "sample"];
+const soundUI = v => { slot.hidden = !soundEngines.includes(v); };
+showSound();
+
 moduleHead($("#seqHead"), "check", ["ink","paper"], 60);
 moduleHead($("#keysHead"), "sine", ["yellow","red"], 61);
 const transport = $("#transport");
@@ -136,6 +187,7 @@ function set(id, v){
   state.v[id] = v; engine.setParam(id, v); views.get(id)?.update(v);
   if (id==="amp.drive") liveSkins.forEach(s=>paintSkin(s, skinFor(v)));
   if (id in ENGINE_SWITCH) engineUI(id, v);
+  if (id==="oscb.engine") soundUI(v);
   persist();
 }
 // Parameters that depend on a choice: "only" hides a control unless the choice matches,
@@ -148,12 +200,16 @@ table.forEach(p => {
 function engineUI(dep, v){
   for (const p of ENGINE_SWITCH[dep]){
     const el = document.querySelector(`[data-param="${p.id}"]`); if (!el) continue;
-    if (p.only && p.only[dep] !== undefined) el.hidden = p.only[dep] !== v;
+    if (p.only && p.only[dep] !== undefined) el.hidden = ![].concat(p.only[dep]).includes(v);
     if (p.labels && p.labels[v]){ el.querySelector(".kl").textContent = p.labels[v]; el.setAttribute("aria-label", p.labels[v]); }
   }
 }
 function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0})); }
-function snapshot(){ return {format:"acid-engineer-preset", version:1, name:state.name, params:{...state.v}, pattern:state.pattern.map(s=>({...s}))}; }
+function snapshot(){
+  const o = {format:"acid-engineer-preset", version:1, name:state.name, params:{...state.v}, pattern:state.pattern.map(s=>({...s}))};
+  if (sound.b64) o.sound = {name:sound.name, rate:44100, data:sound.b64};  // 16-bit mono PCM, base64
+  return o;
+}
 function sanitizePattern(arr){
   const out = emptyPattern();
   if (Array.isArray(arr)) arr.slice(0,16).forEach((s,i) => {
@@ -171,6 +227,9 @@ function applyPreset(o){
     set(p.id, v);
   }
   state.pattern = sanitizePattern(o.pattern); engine.setPattern(state.pattern); drawSteps();
+  // A preset is the whole patch: one without a sound clears the loaded one.
+  const snd = o.sound && typeof o.sound.data === "string" && o.sound.rate === 44100 ? o.sound : null;
+  if ((snd?.data || "") !== sound.b64) setSound(snd ? String(snd.name || "sound").slice(0,40) : "", snd ? snd.data : "");
   state.name = String(o.name || "Untitled").slice(0,40); $("#presetName").value = state.name;
   engine.setName?.(state.name);
   persist();
@@ -252,7 +311,7 @@ async function readFile(f){
 $("#load").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value=""; });
 addEventListener("dragover", e => e.preventDefault());
-addEventListener("drop", e => { e.preventDefault(); const f=e.dataTransfer?.files?.[0]; if (f) readFile(f); });
+addEventListener("drop", e => { e.preventDefault(); const f=e.dataTransfer?.files?.[0]; if (f) isAudio(f) ? loadSoundFile(f) : readFile(f); });
 
 /* ---------- keyboard ---------- */
 const LOW = 36, HIGH = 60, keyEls = new Map();

@@ -11,7 +11,8 @@
 // Knob moves are smoothed so they never click.
 //
 // Phase 3: each voice also has an Osc B (engines.h): wavetable, harmonic,
-// granular or modal, mixed with Osc A before the filter.
+// granular, modal or sample, mixed with Osc A before the filter. A loaded
+// file (Sound) feeds the "file" wavetable and the granular and sample source.
 #pragma once
 #include <cstdint>
 #include "params.gen.h"
@@ -91,6 +92,12 @@ public:
     void setParam(int index, float value);   // value in the parameter's own unit
     float param(int index) const { return p_[index]; }
     void setStep(int index, Step step);
+
+    // The loaded file, owned by the shell; nullptr for none. Audio thread only:
+    // build the Sound elsewhere (buildSound), then hand it over. Returns the
+    // previous one, which the shell may free once this returns. init() keeps it.
+    const Sound* setSound(const Sound* s) { const Sound* old = g_.ob.sound; g_.ob.sound = s; return old; }
+    const Sound* sound() const { return g_.ob.sound; }
 
     void noteOn(int midi);
     void noteOff(int midi);

@@ -64,6 +64,12 @@ void AcidProcessor::prepareToPlay(double sampleRate, int) {
 void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
 
+    // 0. A newly loaded sound.
+    if (ae::Sound* s = pendingSound_.exchange(nullptr)) {
+        engine_.setSound(s->len > 0 ? s : nullptr);
+        liveSound_.store(s);
+    }
+
     // 1. Commands from the UI.
     cmdFifo_.read(cmdFifo_.getNumReady()).forEach([this](int idx) {
         const Command& c = cmds_[size_t(idx)];
@@ -150,6 +156,48 @@ void AcidProcessor::handleUiMessage(const juce::var& m) {
     }
 }
 
+// ---- loaded sounds ----
+
+void AcidProcessor::installSound(const juce::String& name, const juce::String& b64) {
+    juce::MemoryOutputStream bytes;
+    if (b64.isNotEmpty() && !juce::Base64::convertFromBase64(bytes, b64)) return;
+    auto s = std::make_unique<ae::Sound>();
+    const auto* p = static_cast<const uint8_t*>(bytes.getData());
+    const int n = juce::jmin(int(bytes.getDataSize() / 2), ae::kSoundMax);
+    for (int i = 0; i < n; ++i) s->data[i] = float(int16_t(uint16_t(p[2 * i] | (p[2 * i + 1] << 8)))) / 32767.f;
+    ae::buildSound(*s, n);  // here, on the message thread: about 90 FFTs
+    const juce::ScopedLock sl(soundLock_);  // hosts may restore state off the message thread
+    soundName_ = n > 0 ? name.substring(0, 40) : juce::String();
+    soundB64_ = n > 0 ? b64 : juce::String();
+    ae::Sound* raw = s.get();
+    sounds_.push_back(std::move(s));
+    pendingSound_.store(raw);  // one the audio thread never took is older than the next: freed later
+    freeOldSounds();
+}
+
+void AcidProcessor::freeOldSounds() {
+    const juce::ScopedLock sl(soundLock_);
+    const ae::Sound* live = liveSound_.load();
+    for (size_t i = 0; i < sounds_.size(); ++i)
+        if (sounds_[i].get() == live) { sounds_.erase(sounds_.begin(), sounds_.begin() + long(i)); return; }
+}
+
+juce::var AcidProcessor::soundInfo() const {
+    const juce::ScopedLock sl(soundLock_);
+    auto* o = new juce::DynamicObject();
+    const ae::Sound* s = sounds_.empty() ? nullptr : sounds_.back().get();
+    o->setProperty("hz", s ? s->detectedHz : 0.f);
+    o->setProperty("root", s ? s->rootHz : ae::kDefaultRootHz);
+    o->setProperty("cut", s ? s->cut : 0);
+    o->setProperty("cycles", s ? s->cycles : 0);
+    return juce::var(o);
+}
+
+juce::var AcidProcessor::loadSoundFromUi(const juce::var& m) {
+    installSound(m["name"].toString(), m["data"].toString());
+    return soundInfo();
+}
+
 juce::var AcidProcessor::stateForUi() const {
     auto* root = new juce::DynamicObject();
     auto* params = new juce::DynamicObject();
@@ -168,6 +216,15 @@ juce::var AcidProcessor::stateForUi() const {
     root->setProperty("params", juce::var(params));
     root->setProperty("pattern", pattern);
     root->setProperty("playing", playing_);
+    const juce::ScopedLock sl(soundLock_);
+    if (soundB64_.isNotEmpty()) {
+        auto* snd = new juce::DynamicObject();
+        snd->setProperty("name", soundName_);
+        snd->setProperty("rate", ae::kSoundRate);
+        snd->setProperty("data", soundB64_);
+        snd->setProperty("info", soundInfo());
+        root->setProperty("sound", juce::var(snd));
+    }
     return juce::var(root);
 }
 
@@ -225,6 +282,16 @@ void AcidProcessor::getStateInformation(juce::MemoryBlock& dest) {
     state.removeChild(state.getChildWithName("PATTERN"), nullptr);
     state.appendChild(pattern, nullptr);
     state.setProperty("presetName", presetName_, nullptr);
+    state.removeChild(state.getChildWithName("SOUND"), nullptr);
+    {
+        const juce::ScopedLock sl(soundLock_);
+        if (soundB64_.isNotEmpty()) {
+            juce::ValueTree snd("SOUND");
+            snd.setProperty("name", soundName_, nullptr);
+            snd.setProperty("data", soundB64_, nullptr);  // 16-bit mono PCM at 44.1 kHz, base64
+            state.appendChild(snd, nullptr);
+        }
+    }
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, dest);
 }
 
@@ -240,6 +307,9 @@ void AcidProcessor::setStateInformation(const void* data, int size) {
     }
     presetName_ = state.getProperty("presetName", "Untitled").toString();
     state.removeChild(pattern, nullptr);
+    const auto snd = state.getChildWithName("SOUND");
+    installSound(snd["name"].toString(), snd["data"].toString());  // none in the state clears it
+    state.removeChild(snd, nullptr);
     apvts.replaceState(state);
     pushPattern();
     if (auto* ed = dynamic_cast<AcidEditor*>(getActiveEditor())) ed->sendState();

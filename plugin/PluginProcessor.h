@@ -6,6 +6,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
+#include <memory>
+#include <vector>
 #include "engine.h"
 
 class AcidProcessor : public juce::AudioProcessor {
@@ -35,6 +37,8 @@ public:
     void handleUiMessage(const juce::var& message);
     juce::var stateForUi() const;        // {name, params:{id:value}, pattern:[...], playing}
     juce::var telemetryForUi();          // {fc, steps:[{i,acc}], scope:[...], params:{changed}}
+    juce::var loadSoundFromUi(const juce::var& message);  // {name, data: base64 16-bit PCM} -> the analysis
+    void freeOldSounds();
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -45,6 +49,18 @@ private:
     void pushPattern();
 
     static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout();
+
+    // Loaded sounds (phase 3b). The message thread builds each Sound in its own
+    // heap block and offers it in pendingSound_; the audio thread takes it at the
+    // start of a block and reports it in liveSound_. Sounds older than the live
+    // one are freed on the message thread, so the audio thread never frees.
+    void installSound(const juce::String& name, const juce::String& b64);
+    juce::var soundInfo() const;
+    std::atomic<ae::Sound*> pendingSound_{nullptr};
+    std::atomic<const ae::Sound*> liveSound_{nullptr};
+    std::vector<std::unique_ptr<ae::Sound>> sounds_;   // message thread, oldest first
+    juce::CriticalSection soundLock_;                   // name and data, read when the host saves
+    juce::String soundName_, soundB64_;
 
     ae::Engine engine_;
     std::array<std::atomic<float>*, ae::kParamCount> raw_{};   // null = not exposed to the host yet

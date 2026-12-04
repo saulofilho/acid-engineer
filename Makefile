@@ -23,7 +23,7 @@ endif
 CORE := core/engine.cpp core/engines.cpp
 HDRS := core/engine.h core/engines.h core/params.gen.h
 WASM := docs/wasm/acid-engineer.wasm
-EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off
+EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off,ae_sound_data,ae_sound_max,ae_sound_build,ae_sound_hz,ae_sound_root,ae_sound_cut,ae_sound_cycles
 
 .PHONY: all test wasm equiv params clean plugin
 all: params test wasm equiv
@@ -44,7 +44,7 @@ wasm: $(WASM)
 $(WASM): $(CORE) core/wasm_api.cpp $(HDRS)
 	@mkdir -p docs/wasm
 	$(EMCC) -std=c++17 -O3 -Icore -fno-exceptions -fno-rtti \
-	  -sSTANDALONE_WASM --no-entry -sINITIAL_MEMORY=4MB -sSTACK_SIZE=256KB \
+	  -sSTANDALONE_WASM --no-entry -sINITIAL_MEMORY=8MB -sSTACK_SIZE=256KB \
 	  -sEXPORTED_FUNCTIONS=$(shell echo $(EXPORTS) | sed 's/[^,]*/_&/g') \
 	  -o $@ $(CORE) core/wasm_api.cpp
 

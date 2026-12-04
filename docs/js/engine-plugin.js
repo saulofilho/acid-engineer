@@ -1,9 +1,11 @@
 // The ACID ENGINEER core inside the plugin: the page runs in JUCE's WebView and
 // talks to the AudioProcessor through window.__JUCE__.backend events.
 // Same engine interface as engine.js and engine-wasm.js.
-//   page -> plugin: event "ae" {type: param | step | note | play | stop | name | hello}
+//   page -> plugin: event "ae" {type: param | step | note | play | stop | name | hello | sound}
 //   plugin -> page: event "tele" {fc, voices, steps:[{i,acc}], scope:[...], params?:{changed}}
-//                   event "state" {name, params, pattern, playing}
+//                   event "state" {name, params, pattern, playing, sound?:{name, data, info}}
+//                   event "soundInfo" {hz, root, cut, cycles}, after a sound is built
+// A loaded sound travels as base64 16-bit PCM (sound.js) and is saved with the host's state.
 export class PluginEngine {
   static supported(){ return !!(window.__JUCE__ && window.__JUCE__.backend); }
 
@@ -14,6 +16,7 @@ export class PluginEngine {
     this.v = Object.fromEntries(table.map(p=>[p.id,p.default]));
     this.playing = false; this.held = new Set(); this.events = []; this.fc = this.v["filter.cutoff"];
     this.scopeBuf = null; this.onHostParam = null; this.onHostState = null;
+    this.soundB64 = ""; this.soundInfo = null; this.onSoundInfo = null;
     this.backend = window.__JUCE__.backend;
     this.backend.addEventListener("tele", m => {
       this.fc = m.fc; this.nVoices = m.voices || 0;
@@ -22,6 +25,7 @@ export class PluginEngine {
       if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
     });
     this.backend.addEventListener("state", s => this.onHostState?.(this._stateFromHost(s)));
+    this.backend.addEventListener("soundInfo", info => { this.soundInfo = info; this.onSoundInfo?.(info); });
   }
   _send(m){ this.backend.emitEvent("ae", m); }
   _fromHost(id, v){ const p = this.byId.get(id); return p?.type==="choice" ? p.choices[Math.round(v)] ?? p.default : v; }
@@ -29,6 +33,8 @@ export class PluginEngine {
     const params = {};
     for (const [id,v] of Object.entries(s.params || {})) params[id] = this._fromHost(id, v);
     this.playing = !!s.playing;
+    // The plugin already holds this sound: remember it, so loading the state does not send it back.
+    this.soundB64 = s.sound?.data || ""; this.soundInfo = s.sound?.info || null;
     return {...s, params};
   }
   /** Ask the plugin for its saved state; resolves with a preset object, or null. */
@@ -48,6 +54,12 @@ export class PluginEngine {
   }
   getParam(id){ return this.v[id]; }
   setPattern(steps){ steps.forEach((s,i) => this._send({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+  /** data: Float32Array (unused here), b64: the same sound as sound.js stores it; null clears. */
+  loadSound(_data, b64, name){
+    if ((b64 || "") === this.soundB64){ if (this.soundInfo) queueMicrotask(()=>this.onSoundInfo?.(this.soundInfo)); return; }
+    this.soundB64 = b64 || ""; this.soundInfo = null;
+    this._send({type:"sound", name: name || "", data: this.soundB64});
+  }
   setName(name){ this._send({type:"name", name}); }
   async noteOn(midi){ this.held.add(midi); this._send({type:"note", on:true, m:midi}); }
   noteOff(midi){ this.held.delete(midi); this._send({type:"note", on:false, m:midi}); }

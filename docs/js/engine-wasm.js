@@ -14,6 +14,7 @@ export class WasmEngine {
     this.pattern = Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0}));
     this.ctx = null; this.node = null; this.playing = false; this.held = new Set();
     this.events = []; this.fc = this.v["filter.cutoff"]; this.scopeBuf = null; this.starting = null;
+    this.sound = null; this.soundId = 0; this.onSoundInfo = null;
   }
 
   ensure(){ return this.starting ||= this._start(); }
@@ -27,10 +28,12 @@ export class WasmEngine {
     this.node.port.onmessage = e => {
       const m = e.data;
       if (m.type === "tele"){ this.fc = m.fc; this.nVoices = m.voices; this.scopeBuf = m.scope; this.events.push(...m.steps); }
+      else if (m.type === "soundInfo" && m.id === this.soundId) this.onSoundInfo?.(m.info);
     };
     this.node.port.postMessage({type:"init", bytes}, [bytes]);
     this.table.forEach(p => this._sendParam(p.id));
     this._sendPattern();
+    if (this.sound) this._sendSound();
     this.node.connect(ctx.destination);
     if (ctx.state !== "running") await ctx.resume();
   }
@@ -40,6 +43,10 @@ export class WasmEngine {
     this._post({type:"param", i:this.index.get(id), v: p.type==="choice" ? p.choices.indexOf(v) : v});
   }
   _sendPattern(){ this.pattern.forEach((s,i) => this._post({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+
+  /** A loaded file (Float32Array, mono, 44.1 kHz) or null. The analysis arrives in onSoundInfo(info). */
+  loadSound(data){ this.sound = data; this.soundId++; if (this.node) this._sendSound(); }
+  _sendSound(){ const d = this.sound || new Float32Array(0); this._post({type:"sound", id:this.soundId, data:d.slice()}); }
 
   setParam(id, value){ if (!this.index.has(id)) return; this.v[id] = value; this._sendParam(id); }
   getParam(id){ return this.v[id]; }

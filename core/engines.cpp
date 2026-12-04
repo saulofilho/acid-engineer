@@ -12,7 +12,7 @@ float gSine[kSineSize + 1];
 float gWt[kWtTables][kWtFrames][kWtLevels][kWtSize];
 float gGrain[kGrainLen];
 bool gBuilt = false;
-double gRe[kWtSize], gIm[kWtSize], gTr[kWtSize], gTi[kWtSize], gCycle[kWtSize];
+double gCycle[kWtSize];
 
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 inline float frac01(double x) { return float(x - std::floor(x)); }
@@ -41,30 +41,34 @@ void fft(double* re, double* im, int n, bool inverse) {
     if (inverse) for (int i = 0; i < n; ++i) { re[i] /= n; im[i] /= n; }
 }
 
-// One cycle (gCycle) -> 10 band-limited copies. Level L keeps harmonics 1..512>>L
+// One cycle -> 10 band-limited copies. Level L keeps harmonics 1..512>>L
 // (DC goes too). All levels share the gain that puts level 0's peak at 1, so the
-// loudness does not jump when a note moves between levels.
-void mipmap(int table, int frame) {
-    for (int i = 0; i < kWtSize; ++i) { gRe[i] = gCycle[i]; gIm[i] = 0.0; }
-    fft(gRe, gIm, kWtSize, false);
+// loudness does not jump when a note moves between levels. w holds 4 scratch
+// rows of kWtSize doubles.
+void mipmap(const double* cycle, float (*dst)[kWtSize], double (*w)[kWtSize]) {
+    double *re = w[0], *im = w[1], *tr = w[2], *ti = w[3];
+    for (int i = 0; i < kWtSize; ++i) { re[i] = cycle[i]; im[i] = 0.0; }
+    fft(re, im, kWtSize, false);
     double gain = 1.0;
     for (int L = 0; L < kWtLevels; ++L) {
         const int maxH = (kWtSize / 2) >> L;
         for (int k = 0; k < kWtSize; ++k) {
             const int h = k <= kWtSize / 2 ? k : kWtSize - k;  // harmonic number of bin k
             const bool keep = h >= 1 && h <= maxH;
-            gTr[k] = keep ? gRe[k] : 0.0;
-            gTi[k] = keep ? gIm[k] : 0.0;
+            tr[k] = keep ? re[k] : 0.0;
+            ti[k] = keep ? im[k] : 0.0;
         }
-        fft(gTr, gTi, kWtSize, true);
+        fft(tr, ti, kWtSize, true);
         if (L == 0) {
             double peak = 1e-9;
-            for (int i = 0; i < kWtSize; ++i) peak = std::fmax(peak, std::fabs(gTr[i]));
+            for (int i = 0; i < kWtSize; ++i) peak = std::fmax(peak, std::fabs(tr[i]));
             gain = 1.0 / peak;
         }
-        for (int i = 0; i < kWtSize; ++i) gWt[table][frame][L][i] = float(gTr[i] * gain);
+        for (int i = 0; i < kWtSize; ++i) dst[L][i] = float(tr[i] * gain);
     }
 }
+double gWork[4][kWtSize];
+void mipmap(int table, int frame) { mipmap(gCycle, gWt[table][frame], gWork); }
 
 // Five vowels as formant pairs (Hz): a, e, i, o, u.
 const float kVowels[5][2] = {{730, 1090}, {530, 1840}, {270, 2290}, {570, 840}, {300, 870}};
@@ -177,22 +181,155 @@ int wtLevelFor(float hz, float sr) {
 
 float wtSample(int table, int frame, int level, int i) { return gWt[table][frame][level][i & (kWtSize - 1)]; }
 
-float wtRead(int table, float frame, int level, float phase) {
+float wtRead(const WtFrames& w, float frame, int level, float phase) {
     const int f0 = int(frame), f1 = f0 + 1 < kWtFrames ? f0 + 1 : f0;
     const float ft = frame - float(f0);
     const float idx = phase * kWtSize;
     const int i0 = int(idx) & (kWtSize - 1), i1 = (i0 + 1) & (kWtSize - 1);
     const float it = idx - std::floor(idx);
-    const float* a = gWt[table][f0][level];
-    const float* b = gWt[table][f1][level];
+    const float* a = w[f0][level];
+    const float* b = w[f1][level];
     return lerpf(lerpf(a[i0], a[i1], it), lerpf(b[i0], b[i1], it), ft);
+}
+
+/* ---------------- loaded sounds (phase 3b) ---------------- */
+
+// YIN (de Cheveigné and Kawahara, 2002) on one window: the lag whose
+// cumulative-mean-normalised difference first dips under 0.15 is the period.
+// Looks for 40..1000 Hz; returns 0 when nothing dips (noise, chords, silence).
+float detectPitch(const float* x, int len, float rate) {
+    constexpr int W = 2048, kMaxLag = 1200;
+    static_assert(kMaxLag >= kSoundRate / 40, "lag range covers 40 Hz");
+    const int minLag = int(rate / 1000.f), maxLag = int(rate / 40.f);
+    if (maxLag > kMaxLag || len < W + maxLag + 2) return 0.f;
+    // Start after the attack: the first point the sound reaches a quarter of its peak, plus 50 ms.
+    float pk = 0.f;
+    for (int i = 0; i < len; ++i) pk = std::fmax(pk, std::fabs(x[i]));
+    if (pk <= 0.f) return 0.f;
+    int at = 0;
+    while (at < len && std::fabs(x[at]) < .25f * pk) ++at;
+    at += int(.05f * rate);
+    if (at + W + maxLag + 2 > len) at = len - W - maxLag - 2;
+    if (at < 0) at = 0;
+    const float* a = x + at;
+    float d[kMaxLag + 2];
+    d[0] = 1.f;
+    double run = 0.0;
+    for (int tau = 1; tau <= maxLag + 1; ++tau) {
+        double sum = 0.0;
+        for (int i = 0; i < W; ++i) { const double v = double(a[i]) - a[i + tau]; sum += v * v; }
+        run += sum;
+        d[tau] = run > 0.0 ? float(sum * tau / run) : 1.f;
+    }
+    for (int tau = minLag; tau <= maxLag; ++tau) {
+        if (d[tau] >= .15f) continue;
+        while (tau + 1 <= maxLag && d[tau + 1] < d[tau]) ++tau;  // walk down to the dip's floor
+        // parabola through the three points around the minimum, for a fractional lag
+        const float l = d[tau - 1], c = d[tau], r = d[tau + 1], den = l - 2.f * c + r;
+        const float shift = den > 1e-9f ? .5f * (l - r) / den : 0.f;
+        return rate / (float(tau) + shift);
+    }
+    return 0.f;
+}
+
+namespace {
+// x[pos .. pos + period) resampled to one kWtSize cycle (linear interpolation).
+void cycleFrom(const float* x, int len, double pos, double period, double* out) {
+    for (int i = 0; i < kWtSize; ++i) {
+        double p = pos + period * i / kWtSize;
+        if (p > len - 1) p = len - 1;
+        const int i0 = int(p), i1 = i0 + 1 < len ? i0 + 1 : i0;
+        out[i] = x[i0] + (x[i1] - x[i0]) * (p - i0);
+    }
+}
+// The upward zero crossing nearest to pos, within half a period; pos if none.
+double snapToZero(const float* x, int len, double pos, double period) {
+    const int c = int(pos), r = int(period / 2);
+    for (int k = 0; k <= r; ++k)
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            const int i = c + sgn * k;
+            if (i >= 1 && i < len && x[i - 1] < 0.f && x[i] >= 0.f) return (i - 1) - double(x[i - 1]) / (x[i] - x[i - 1]);
+        }
+    return pos;
+}
+}  // namespace
+
+void buildSound(Sound& s, int len) {
+    s.len = len < 0 ? 0 : (len > kSoundMax ? kSoundMax : len);
+    s.detectedHz = 0.f; s.rootHz = kDefaultRootHz; s.cut = kCutNone; s.cycles = 0;
+    if (s.len == 0) return;
+    float* x = s.data;
+    // Remove DC, then put the peak at 0.9 (as the built-in voice).
+    double mean = 0.0;
+    for (int i = 0; i < s.len; ++i) mean += x[i];
+    mean /= s.len;
+    float pk = 1e-9f;
+    for (int i = 0; i < s.len; ++i) { x[i] = float(x[i] - mean); pk = std::fmax(pk, std::fabs(x[i])); }
+    const float g = pk > 1e-6f ? .9f / pk : 0.f;
+    for (int i = 0; i < s.len; ++i) x[i] *= g;
+    x[s.len] = x[s.len - 1];  // guard for interpolation
+
+    s.detectedHz = detectPitch(x, s.len, float(kSoundRate));
+    if (s.detectedHz > 0.f) s.rootHz = s.detectedHz;
+
+    // Cut eight cycles for the "file" wavetable.
+    double* cyc = s.scratch[4];
+    if (s.len % 2048 == 0 && s.len >= 4096) {
+        // A wavetable file (the common 2048-sample convention): pick 8 frames evenly.
+        s.cut = kCutFrames; s.cycles = s.len / 2048;
+        for (int f = 0; f < kWtFrames; ++f) {
+            const int k = int(std::lround(double(f) * (s.cycles - 1) / (kWtFrames - 1)));
+            cycleFrom(x, s.len, double(k) * 2048.0, 2048.0, cyc);
+            mipmap(cyc, s.wt[f], s.scratch);
+        }
+        return;
+    }
+    if (s.len <= 4096) {
+        // Short: the whole file is one cycle (single-cycle files are often 256..4096 samples).
+        s.cut = kCutSingle; s.cycles = 1;
+        cycleFrom(x, s.len, 0.0, double(s.len), cyc);
+        mipmap(cyc, s.wt[0], s.scratch);
+        for (int f = 1; f < kWtFrames; ++f)
+            for (int L = 0; L < kWtLevels; ++L)
+                for (int i = 0; i < kWtSize; ++i) s.wt[f][L][i] = s.wt[0][L][i];
+        return;
+    }
+    // A sound: cut one period at 8 places from the onset to the end, each at an upward zero crossing.
+    s.cut = s.detectedHz > 0.f ? kCutPitch : kCutGuess;
+    const double period = double(kSoundRate) / s.rootHz;
+    int onset = 0;
+    while (onset < s.len && std::fabs(x[onset]) < .09f) ++onset;
+    const double span = double(s.len) - onset - period - 2.0;
+    s.cycles = span > 0.0 ? int(span / period) : 1;
+    for (int f = 0; f < kWtFrames; ++f) {
+        double pos = span > 0.0 ? onset + span * f / (kWtFrames - 1) : 0.0;
+        pos = snapToZero(x, s.len, pos, period);
+        cycleFrom(x, s.len, pos, period, cyc);
+        mipmap(cyc, s.wt[f], s.scratch);
+    }
 }
 
 /* ---------------- Osc B ---------------- */
 
+OscB::Src OscB::sourceFor(const OscbShared& s) {
+    if (s.source == kSrcFile && s.sound && s.sound->len > 1)
+        return {s.sound->data, s.sound->len, float(kSoundRate), s.sound->rootHz};
+    return {gGrain, kGrainLen, float(kGrainRate), kGrainRootHz};
+}
+
+namespace {
+inline float readAt(const OscB::Src& src, double p) {
+    if (p < 0.0) p = 0.0;
+    const int i0 = int(p);
+    if (i0 >= src.len - 1) return src.d[src.len - 1];
+    return lerpf(src.d[i0], src.d[i0 + 1], float(p - i0));
+}
+}  // namespace
+
 void OscB::start(float hz, float accent, float sr, const OscbShared& s) {
     control(hz, sr, s);
     if (s.engine == kEngGranular) countdown_ = 0;
+    if (s.engine == kEngSample) { sstart_ = double(s.morph) * (sourceFor(s).len - 2); soff_ = 0.0; sOn_ = true; }
     if (s.engine == kEngModal) {
         // The strike: soft (long, dark burst) to hard (short click), harder on accents.
         const float hard = .45f + .5f * accent, vel = .7f + .3f * accent;
@@ -255,8 +392,9 @@ void OscB::spawnGrain(float hz, float sr, const OscbShared& s) {
     const float lenSec = .025f + .2f * s.shape;
     g->len = int(lenSec * sr);
     g->age = 0;
-    g->rate = hz * s.tuneRatio / kGrainRootHz * float(kGrainRate) / sr;
-    g->pos = (double(s.morph) * .97 + .015 * double(white())) * kGrainLen;
+    const Src src = sourceFor(s);
+    g->rate = hz * s.tuneRatio / src.root * src.rate / sr;
+    g->pos = (double(s.morph) * .97 + .015 * double(white())) * src.len;
     g->gain = kGrainGain / std::sqrt(std::fmax(1.f, kGrainDensity * lenSec));
     g->on = true;
 }
@@ -264,7 +402,9 @@ void OscB::spawnGrain(float hz, float sr, const OscbShared& s) {
 float OscB::render(float hz, float sr, const OscbShared& s) {
     switch (s.engine) {
         case kEngWavetable: {
-            float x = wtRead(s.table, s.morph * float(kWtFrames - 1), level_, float(ph_));
+            const bool file = s.table == kWtFileTable && s.sound && s.sound->len > 0;
+            const WtFrames& w = file ? s.sound->wt : gWt[s.table < kWtTables ? s.table : 0];
+            float x = wtRead(w, s.morph * float(kWtFrames - 1), level_, float(ph_));
             ph_ += double(hz * s.tuneRatio) / sr;
             ph_ -= std::floor(ph_);
             if (s.shape > .001f) {
@@ -286,15 +426,16 @@ float OscB::render(float hz, float sr, const OscbShared& s) {
                 const int every = int(sr / kGrainDensity * (1.f + .25f * white()));
                 countdown_ = every > 1 ? every : 1;
             }
+            const Src src = sourceFor(s);
             float out = 0.f;
             for (Grain& g : gr_) {
                 if (!g.on) continue;
                 const float t = float(g.age) / float(g.len);
                 const float w = sine01(uint32_t(t * 2147483647.f));  // sin(pi t): half a sine
-                double p = std::fmod(g.pos, double(kGrainLen));
-                if (p < 0.0) p += kGrainLen;
-                const int i0 = int(p), i1 = i0 + 1 < kGrainLen ? i0 + 1 : 0;
-                out += lerpf(gGrain[i0], gGrain[i1], float(p - i0)) * w * w * g.gain;
+                double p = std::fmod(g.pos, double(src.len));
+                if (p < 0.0) p += src.len;
+                const int i0 = int(p), i1 = i0 + 1 < src.len ? i0 + 1 : 0;
+                out += lerpf(src.d[i0], src.d[i1], float(p - i0)) * w * w * g.gain;
                 g.pos += g.rate;
                 if (++g.age >= g.len) g.on = false;
             }
@@ -310,6 +451,35 @@ float OscB::render(float hz, float sr, const OscbShared& s) {
                 out += y * mg_[i];
             }
             return out;
+        }
+        case kEngSample: {
+            // soff_ counts samples from the start point, so the loop wraps on whole-sample
+            // lengths whatever the last bit of the smoothed Start knob is.
+            if (!sOn_) return 0.f;
+            const Src src = sourceFor(s);
+            const double rate = double(hz * s.tuneRatio / src.root * src.rate / sr);
+            if (s.shape <= .001f) {
+                // one-shot: play to the end, then stay silent until the next note
+                const double p = sstart_ + soff_;
+                if (p >= src.len - 1) { sOn_ = false; return 0.f; }
+                soff_ += rate;
+                return readAt(src, p);
+            }
+            // Loop a window from Start: 2 s at Shape near 0 down to 10 ms at 1, with a crossfade
+            // over its last quarter (at most 10 ms) so the seam does not click.
+            const double start = double(s.morph) * (src.len - 2);
+            double L = std::floor(double(src.rate) * 2.0 * std::pow(.005, double(s.shape)));
+            if (start + L > src.len - 1) L = std::floor(src.len - 1 - start);
+            if (L < 16.0) L = 16.0;
+            const double xf = std::fmin(L * .25, .01 * src.rate);
+            if (soff_ >= L) soff_ = std::fmod(soff_, L);
+            float x = readAt(src, start + soff_);
+            if (soff_ > L - xf) {
+                const float t = float((soff_ - (L - xf)) / xf);
+                x = x * (1.f - t) + readAt(src, start + soff_ - L) * t;
+            }
+            soff_ += rate;
+            return x;
         }
     }
     return 0.f;

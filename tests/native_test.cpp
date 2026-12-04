@@ -1,7 +1,8 @@
 // Native tests for the core. Renders the Squelch pattern and checks the
 // output, the sequencer timing and the filter, then the phase 2 voice:
 // poly and stealing, ADSR, the ladder, smoothing; then the phase 3 Osc B
-// engines. Writes out/squelch.wav and out/oscb-*.wav.
+// engines, and phase 3b's loaded sounds. Writes out/squelch.wav, out/oscb-*.wav
+// and out/sound-src.f32 (the test sound, for the WASM equivalence test).
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -158,7 +159,7 @@ int main() {
 
 
     // ---------- phase 3: Osc B engines ----------
-    const char* names[4] = {"wavetable", "harmonic", "granular", "modal"};
+    const char* names[5] = {"wavetable", "harmonic", "granular", "modal", "sample"};
     auto zc = [](const std::vector<float>& x, size_t a, size_t b) { int n = 0; for (size_t i = a + 1; i < b; ++i) n += (x[i - 1] < 0.f) != (x[i] < 0.f); return n; };
     // An engine alone: Osc A off, filter open and flat, no drive.
     auto alone = [&](int engine, float morph, float shape, float tune, int midi, size_t n) {
@@ -175,7 +176,7 @@ int main() {
     const double sawRms = rmsOf(sawOut, 4800, size_t(sr / 2));
 
     // 12. Every engine sounds alone, stays finite and near a saw's loudness.
-    for (int en = 0; en < 4; ++en) {
+    for (int en = 0; en < 5; ++en) {
         auto x = alone(en, .5f, en == ae::kEngModal ? .6f : .3f, 0.f, 45, size_t(sr / 2));
         bool fin = true; float pk = 0.f; for (float v : x) { fin = fin && std::isfinite(v); pk = std::fmax(pk, std::fabs(v)); }
         const double r = en == ae::kEngModal ? rmsOf(x, 0, 4800) : rmsOf(x, 4800, x.size());
@@ -230,6 +231,83 @@ int main() {
     render(both, 64); both.noteOn(45);
     auto bo = render(both, 9600);
     CHECK(rmsOf(bo, 4800, 9600) > sawRms * 1.1, "Osc A + Osc B is louder than Osc A alone (%.3f vs %.3f)", rmsOf(bo, 4800, 9600), sawRms);
+
+    // ---------- phase 3b: loaded sounds ----------
+    static ae::Sound snd;  // 1.4 MB: not on the stack
+    const double kTau = 6.283185307179586;
+    auto fill = [&](int len, auto fn) { for (int i = 0; i < len; ++i) snd.data[i] = float(fn(i)); ae::buildSound(snd, len); };
+    // A plucked, buzzy tone at 98 Hz (G2): five harmonics, an attack and a slow decay.
+    auto tone = [&](double hz) { return [hz, kTau](int i) { const double t = i / 44100.0;
+        double v = 0; for (int h = 1; h <= 5; ++h) v += std::sin(kTau * hz * h * t) / h;
+        return v * std::fmin(1.0, t / .005) * std::exp(-t * 1.2); }; };
+
+    // 20. Pitch: YIN finds 98 Hz and 220 Hz within 0.5 %; noise has no pitch.
+    fill(44100, tone(98.0));
+    CHECK(snd.cut == ae::kCutPitch && std::fabs(snd.detectedHz / 98.f - 1.f) < .005f, "pitch: 98 Hz tone -> %.2f Hz, cut at the pitch (%d cycles)", snd.detectedHz, snd.cycles);
+    const float p220 = ae::detectPitch(snd.data, 0, 44100.f);
+    fill(44100, tone(220.0));
+    CHECK(p220 == 0.f && std::fabs(snd.rootHz / 220.f - 1.f) < .005f, "pitch: 220 Hz tone -> %.2f Hz", snd.rootHz);
+    { uint32_t r = 1u; fill(44100, [&](int) { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return double(r >> 8) / 8388608.0 - 1.0; }); }
+    CHECK(snd.detectedHz == 0.f && snd.cut == ae::kCutGuess && std::fabs(snd.rootHz - ae::kDefaultRootHz) < .01f, "pitch: noise has none (root falls back to C3, %.2f Hz)", snd.rootHz);
+
+    // 21. Cutting: a 600-sample saw is one cycle; 16 frames of 2048 are a wavetable file.
+    fill(600, [](int i) { return 1.0 - 2.0 * i / 600.0; });
+    double c = 0, cn = 0;
+    for (int i = 0; i < ae::kWtSize; ++i) { const double w = snd.wt[3][0][i], ref = 1.0 - 2.0 * i / ae::kWtSize; c += w * ref; cn += w * w; }
+    CHECK(snd.cut == ae::kCutSingle && c / std::sqrt(cn * (ae::kWtSize / 3.0)) > .99, "single cycle: a 600-sample file becomes the table (correlation %.3f)", c / std::sqrt(cn * (ae::kWtSize / 3.0)));
+    fill(2048 * 16, [kTau](int i) { const int f = i / 2048; return std::sin(kTau * (1 + f / 3) * (i % 2048) / 2048.0); });
+    int zc0 = 0, zc7 = 0;
+    for (int i = 1; i < ae::kWtSize; ++i) { zc0 += (snd.wt[0][0][i - 1] < 0) != (snd.wt[0][0][i] < 0); zc7 += (snd.wt[7][0][i - 1] < 0) != (snd.wt[7][0][i] < 0); }
+    CHECK(snd.cut == ae::kCutFrames && snd.cycles == 16 && zc0 <= 2 && zc7 >= 10, "wavetable file: 16 frames of 2048, first and last frames kept (%d and %d crossings)", zc0, zc7);
+
+    // 22. A cut at the pitch is one period: the "file" table of a pure 98 Hz sine is a sine.
+    fill(44100, [kTau](int i) { return .7 * std::sin(kTau * 98.0 * i / 44100.0); });
+    double d2 = 0, n2 = 0;
+    for (int i = 0; i < ae::kWtSize; ++i) { const double w = snd.wt[4][0][i]; d2 += w * std::sin(kTau * i / ae::kWtSize); n2 += w * w; }
+    CHECK(d2 / std::sqrt(n2 * (ae::kWtSize / 2.0)) > .995, "cut at the pitch: one period of a sine is a sine (correlation %.4f)", d2 / std::sqrt(n2 * (ae::kWtSize / 2.0)));
+
+    // A file through an engine: as alone(), with the Sound and a source / table.
+    auto withFile = [&](const ae::Sound* sp, int engine, float source, float table, float morph, float shape, int midi, size_t n) {
+        Engine o; o.init(sr); o.setSound(sp);
+        o.setParam(ae::kOscLevel, 0.f); o.setParam(ae::kOscbLevel, 1.f); o.setParam(ae::kOscbEngine, float(engine));
+        o.setParam(ae::kOscbSource, source); o.setParam(ae::kOscbTable, table);
+        o.setParam(ae::kOscbMorph, morph); o.setParam(ae::kOscbShape, shape);
+        o.setParam(ae::kFilterCutoff, 12000.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+        o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f);
+        render(o, 64); o.noteOn(midi); return render(o, n); };
+    fill(44100, tone(98.0));
+    { FILE* f = std::fopen("out/sound-src.f32", "wb"); if (f) { std::fwrite(snd.data, sizeof(float), size_t(snd.len), f); std::fclose(f); } }
+
+    // 23. Sample: the root plays at its own pitch; an octave up plays twice as fast.
+    // midi for 98 Hz: 33 + 12 log2(98 / 55) = 43.0 (G2)
+    auto s43 = withFile(&snd, ae::kEngSample, 1.f, 0.f, 0.f, 0.f, 43, 24000), s55 = withFile(&snd, ae::kEngSample, 1.f, 0.f, 0.f, 0.f, 55, 24000);
+    const double fz = double(zc(s43, 2400, 24000)) / (2.0 * (24000 - 2400) / sr);  // crossings per second / 2 ~ fundamental
+    CHECK(std::fabs(fz / 98.0 - 1.0) < .1 && std::fabs(double(zc(s55, 2400, 24000)) / zc(s43, 2400, 24000) - 2.0) < .1,
+          "sample: G2 plays the 98 Hz file at %.1f Hz; G3 doubles it (ratio %.2f)", fz, double(zc(s55, 2400, 24000)) / zc(s43, 2400, 24000));
+
+    // 24. Sample: one-shot stops at the end of the file; Loop keeps it going.
+    fill(int(44100 * .2), tone(98.0));
+    auto one = withFile(&snd, ae::kEngSample, 1.f, 0.f, 0.f, 0.f, 43, size_t(sr * .4)), loop = withFile(&snd, ae::kEngSample, 1.f, 0.f, 0.f, .6f, 43, size_t(sr * .4));
+    CHECK(rmsOf(one, size_t(sr * .3), size_t(sr * .4)) < 1e-4 && rmsOf(loop, size_t(sr * .3), size_t(sr * .4)) > .05,
+          "sample: one-shot ends with the file (%.4f), a loop goes on (%.3f)", rmsOf(one, size_t(sr * .3), size_t(sr * .4)), rmsOf(loop, size_t(sr * .3), size_t(sr * .4)));
+    float jump = 0.f; for (size_t i = size_t(sr * .05); i < loop.size(); ++i) jump = std::fmax(jump, std::fabs(loop[i] - loop[i - 1]));
+    float jump0 = 0.f; for (size_t i = 2400; i < size_t(sr * .15); ++i) jump0 = std::fmax(jump0, std::fabs(one[i] - one[i - 1]));
+    CHECK(jump < jump0 * 2.f + 1e-3f, "sample: the loop seam does not click (max step %.4f vs %.4f in the file)", jump, jump0);
+
+    // 25. Without a file, "file" falls back: the table to acid, the source to the voice.
+    auto wa = withFile(nullptr, ae::kEngWavetable, 0.f, 4.f, .5f, 0.f, 45, 4800), wb = withFile(nullptr, ae::kEngWavetable, 0.f, 0.f, .5f, 0.f, 45, 4800);
+    auto ga2 = withFile(nullptr, ae::kEngSample, 1.f, 0.f, .2f, 0.f, 45, 4800), gb2 = withFile(nullptr, ae::kEngSample, 0.f, 0.f, .2f, 0.f, 45, 4800);
+    CHECK(wa == wb && ga2 == gb2 && rmsOf(ga2, 0, 4800) > .01, "no file: the file table plays acid, the file source plays the voice");
+
+    // 26. A file changes the granular sound and follows the note; init() keeps the Sound.
+    fill(44100, tone(98.0));
+    auto gv = withFile(&snd, ae::kEngGranular, 0.f, 0.f, .5f, .3f, 43, 24000), gf = withFile(&snd, ae::kEngGranular, 1.f, 0.f, .5f, .3f, 43, 24000);
+    CHECK(gv != gf && rmsOf(gf, 4800, 24000) > sawRms * .3, "granular: the file is the source (rms %.3f)", rmsOf(gf, 4800, 24000));
+    writeWav("out/oscb-granular-file.wav", gf, sr);
+    auto wf = withFile(&snd, ae::kEngWavetable, 0.f, 4.f, .5f, 0.f, 43, 24000);
+    writeWav("out/oscb-wavetable-file.wav", wf, sr);
+    Engine keep; keep.init(sr); keep.setSound(&snd); keep.init(sr);
+    CHECK(keep.sound() == &snd, "init() keeps the loaded Sound");
 
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);

@@ -160,7 +160,9 @@ float Voice::render(const Shared& g) {
 
 void Engine::init(float sampleRate) {
     buildSources();
+    const Sound* sound = g_.ob.sound;
     *this = Engine{};
+    g_.ob.sound = sound;
     g_.sr = sampleRate;
     for (int i = 0; i < kParamCount; ++i) setParam(i, kParams[i].def);
     smoothCoef_ = std::exp(-float(kControlRate) / (kSmoothTime * sampleRate));
@@ -218,6 +220,7 @@ void Engine::smooth(bool jump) {
     const int engine = choiceOf(p_[kOscbEngine]);
     if (engine != ob.engine) { ob.engine = engine; ob.level = 0.f; }  // a new engine fades in
     ob.table = choiceOf(p_[kOscbTable]);
+    ob.source = choiceOf(p_[kOscbSource]);
     ob.morph = p_[kOscbMorph] + (ob.morph - p_[kOscbMorph]) * c;
     ob.shape = p_[kOscbShape] + (ob.shape - p_[kOscbShape]) * c;
     ob.tuneRatio = std::pow(2.f, std::round(p_[kOscbTune]) / 12.f);

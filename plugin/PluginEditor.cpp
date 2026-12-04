@@ -23,7 +23,9 @@ juce::WebBrowserComponent::Options AcidEditor::makeOptions() {
         .withNativeIntegrationEnabled()
         .withResourceProvider([this](const juce::String& url) { return getResource(url); })
         .withEventListener("ae", [this](const juce::var& message) {
-            if (message["type"].toString() == "hello") sendState();
+            const auto type = message["type"].toString();
+            if (type == "hello") sendState();
+            else if (type == "sound") web_.emitEventIfBrowserIsVisible("soundInfo", proc_.loadSoundFromUi(message));
             else proc_.handleUiMessage(message);
         });
 }
@@ -44,7 +46,10 @@ void AcidEditor::resized() { web_.setBounds(getLocalBounds()); }
 
 void AcidEditor::sendState() { web_.emitEventIfBrowserIsVisible("state", proc_.stateForUi()); }
 
-void AcidEditor::timerCallback() { web_.emitEventIfBrowserIsVisible("tele", proc_.telemetryForUi()); }
+void AcidEditor::timerCallback() {
+    web_.emitEventIfBrowserIsVisible("tele", proc_.telemetryForUi());
+    proc_.freeOldSounds();
+}
 
 // Serve the UI. Debug builds read docs/ from disk so the page can be edited live;
 // release builds use the copies compiled into the plugin.

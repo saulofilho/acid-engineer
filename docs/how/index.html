@@ -194,6 +194,19 @@
       <div class="card demo" data-demo="modal"></div>
     </div>
   </section>
+
+  <section class="hsec" id="sample" aria-labelledby="h-sample">
+    <div class="sechead"><span class="no">14</span><h2 id="h-sample">Sample: your own sound</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>The <b>sample</b> engine plays a recording, faster for higher notes and slower for lower ones, the way a tape does. To play it in tune, the synth has to know what note the recording is: its <b>root</b>. Load a sound in Play and the core works that out by itself.</p>
+        <p>It slides a copy of the sound against itself and measures how different the two are at each lag. One period later the wave repeats, so the difference drops: the first deep dip is the period, and the pitch is one over it. This is the <b>YIN</b> method. Noise never repeats and has no dip; then the root is C3.</p>
+        <p>With the period known, the core cuts eight single cycles from the sound, one period long and starting where the wave crosses zero going up. They become the <b>file</b> table of the wavetable engine, from the start of the sound to its end. Granular reads the same file as its source. <b>Loop</b> repeats a window from Start: long, it repeats a phrase; short, it becomes a tone of its own.</p>
+        <p class="mono small">In the core: buildSound() in engines.cpp, off the audio thread. YIN over a 2048-sample window after the attack, 40 Hz to 1 kHz, threshold 0.15, parabolic interpolation of the dip. A file whose length is a multiple of 2048 is read as a wavetable (frames of 2048); a file of 4096 samples or less is one cycle.</p>
+      </div>
+      <div class="card demo" data-demo="sample"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

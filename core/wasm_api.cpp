@@ -5,6 +5,7 @@
 namespace {
 ae::Engine g_engine;
 float g_buffer[1024];
+ae::Sound g_sound;  // the loaded file: one is enough, the worklet never builds while it renders
 }
 
 extern "C" {
@@ -26,4 +27,16 @@ int ae_last_step() { return g_engine.lastStep(); }
 int ae_last_accent() { return g_engine.lastAccent() ? 1 : 0; }
 int ae_voices() { return g_engine.activeVoices(); }
 void ae_all_notes_off() { g_engine.allNotesOff(); }
+// Loading a file: write up to ae_sound_max() samples (mono, 44.1 kHz) at ae_sound_data(),
+// then ae_sound_build(n); n = 0 clears it. The analysis comes back through the getters.
+float* ae_sound_data() { return g_sound.data; }
+int ae_sound_max() { return ae::kSoundMax; }
+void ae_sound_build(int n) {
+    ae::buildSound(g_sound, n);
+    g_engine.setSound(g_sound.len > 0 ? &g_sound : nullptr);
+}
+float ae_sound_hz() { return g_sound.detectedHz; }
+float ae_sound_root() { return g_sound.rootHz; }
+int ae_sound_cut() { return g_sound.cut; }
+int ae_sound_cycles() { return g_sound.cycles; }
 }

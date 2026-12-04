@@ -38,9 +38,11 @@ function compare(name, path, wasm){
 compare("squelch", "out/squelch.wav", wasm);
 
 // Each Osc B engine alone, as the native test's alone(): Osc A off, filter open.
+// Morph stays at its default, so it does not glide: a gliding Start moves the
+// sample engine's read point, and libm's last bit would show up there.
 const ids = JSON.parse(readFileSync("docs/js/params.json", "utf8")).params.map(p=>p.id);
 const set = (id, v) => x.ae_set_param(ids.indexOf(id), v);
-["wavetable", "harmonic", "granular", "modal"].forEach((name, en) => {
+["wavetable", "harmonic", "granular", "modal", "sample"].forEach((name, en) => {
   x.ae_init(SR);
   set("osc.level", 0); set("oscb.level", 1); set("oscb.engine", en);
   set("oscb.morph", .5); set("oscb.shape", name === "modal" ? .6 : .3); set("oscb.tune", 0);
@@ -51,4 +53,24 @@ const set = (id, v) => x.ae_set_param(ids.indexOf(id), v);
   for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
   compare(name, `out/oscb-${name}.wav`, out);
 });
+
+// A loaded file (the native test's 98 Hz tone) through granular and the file wavetable.
+const src = readFileSync("out/sound-src.f32"), f32 = new Float32Array(src.buffer, src.byteOffset, src.length/4);
+function withFile(name, engine, source, table, morph, shape){
+  x.ae_init(SR);
+  new Float32Array(x.memory.buffer, x.ae_sound_data(), f32.length).set(f32);
+  x.ae_sound_build(f32.length);
+  set("osc.level", 0); set("oscb.level", 1); set("oscb.engine", engine); set("oscb.source", source); set("oscb.table", table);
+  set("oscb.morph", morph); set("oscb.shape", shape);
+  set("filter.cutoff", 12000); set("filter.res", 0); set("filter.env", 0); set("amp.drive", 0); set("amp.sustain", 1);
+  x.ae_process(64);
+  x.ae_note_on(43);
+  const n = 24000, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  compare(name, `out/oscb-${name}.wav`, out);
+}
+withFile("granular-file", 2, 1, 0, .5, .3);
+withFile("wavetable-file", 0, 0, 4, .5, 0);
+console.log(`      file analysis in WASM: ${x.ae_sound_hz().toFixed(2)} Hz, cut ${x.ae_sound_cut()}, ${x.ae_sound_cycles()} cycles`);
+x.ae_sound_build(0);
 process.exit(failed ? 1 : 0);

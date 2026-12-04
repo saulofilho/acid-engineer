@@ -475,6 +475,64 @@ demo("modal", {
   },
 });
 
+/* ---------- 14 sample: pitch detection and cycles (buildSound in core/engines.cpp) ---------- */
+// The demo sound: a plucked tone, as the native tests use, made here and loaded into the core.
+const SR44 = 44100;
+function pluck(hz, secs=1.2){
+  const n = Math.round(secs*SR44), x = new Float32Array(n);
+  for (let i=0;i<n;i++){ const t=i/SR44; let v=0; for (let h=1;h<=5;h++) v+=Math.sin(2*Math.PI*hz*h*t)/h; x[i] = .5*v*Math.min(1,t/.005)*Math.exp(-t*1.4); }
+  return x;
+}
+// YIN's cumulative-mean-normalised difference, d'(tau), over one window after the attack.
+function yin(x, at, W=1024, maxLag=1200){
+  const d = new Float64Array(maxLag+1); d[0]=1; let run=0;
+  for (let tau=1; tau<=maxLag; tau++){ let s=0; for (let i=0;i<W;i++){ const v=x[at+i]-x[at+i+tau]; s+=v*v; } run+=s; d[tau] = run>0 ? s*tau/run : 1; }
+  let found = 0;
+  for (let tau=Math.floor(SR44/1000); tau<maxLag; tau++) if (d[tau] < .15){ while (tau+1<maxLag && d[tau+1]<d[tau]) tau++; found = tau; break; }
+  return {d, found};
+}
+const PLUCKS = {G1:49, G2:98, D3:146.83, A3:220};
+let pluckLoaded = "";
+demo("sample", {
+  tour: "sample",
+  controls: [{id:"tone", label:"Sound", choices:Object.keys(PLUCKS), value:"G2"},
+             {id:"lp", label:"Loop", min:0, max:1, step:.01, value:0}],
+  params: s => soloB({"oscb.engine":"sample", "oscb.source":"file", "oscb.morph":0, "oscb.shape":s.lp, "filter.cutoff":9000}),
+  listen: async s => {
+    // The same path as Play: the page hands the core a sound; the core analyses it.
+    if (pluckLoaded !== s.tone){ engine.loadSound?.(pluck(PLUCKS[s.tone])); pluckLoaded = s.tone; }
+    return note(1.4)();
+  },
+  draw: s => {
+    if (playingDemo && pluckLoaded !== s.tone && playingDemo.st === s){ engine.loadSound?.(pluck(PLUCKS[s.tone])); pluckLoaded = s.tone; }
+    const x = pluck(PLUCKS[s.tone]), at = Math.round(.06*SR44), {d, found} = yin(x, at);
+    // top: the sound, with the eight cut cycles and the loop window
+    const x0=10, x1=410, n=x.length, xs = i => x0+(x1-x0)*i/n;
+    const cols=200, wave=[]; for (let c=0;c<cols;c++){ let lo=0, hi=0; for (let i=Math.floor(c*n/cols); i<Math.floor((c+1)*n/cols); i++){ lo=Math.min(lo,x[i]); hi=Math.max(hi,x[i]); }
+      wave.push(`<rect x="${f1(x0+(x1-x0)*c/cols)}" y="${f1(52-hi*40)}" width="2" height="${f1(Math.max(1,(hi-lo)*40))}" fill="${C.ink}"/>`); }
+    const period = found ? found : SR44/130.81, onset = 0;
+    const span = n-onset-period-2, cuts = [...Array(8)].map((_,f)=>onset+span*f/7);
+    const marks = cuts.map(c=>`<rect x="${f1(xs(c))}" y="10" width="${f1(Math.max(2, xs(c+period)-xs(c)))}" height="84" fill="${C.pink}" opacity=".55"/>`).join("");
+    const L = s.lp > .001 ? Math.min(n-1, Math.floor(SR44*2*Math.pow(.005, s.lp))) : 0;
+    const loop = L ? `<rect x="${x0}" y="96" width="${f1(xs(L)-x0)}" height="6" fill="${C.violet}"/><text x="${f1(Math.min(xs(L)+6, 330))}" y="104" class="ax">LOOP ${L/SR44 < .1 ? Math.round(L/SR44*1000)+" MS" : (L/SR44).toFixed(2)+" S"}</text>` : `<text x="${x0}" y="106" class="ax">ONE-SHOT: PLAYS TO THE END</text>`;
+    // bottom left: d'(tau)
+    const bx0=10, bx1=250, by0=134, by1=210, lagMax=Math.min(1200, Math.max(500, Math.round((found||400)*2.4))), bxs = t => bx0+(bx1-bx0)*t/lagMax, bys = v => by1-(by1-by0)*Math.min(1.6,v)/1.6;
+    const curve = [...Array(121)].map((_,k)=>{ const t=Math.round(k*lagMax/120); return [bxs(t), bys(d[Math.max(1,t)])]; });
+    const hz = found ? SR44/found : 0;
+    // bottom right: one cut cycle
+    const cx0=270, cx1=410, cy=172, cyc=[]; const c0 = cuts[3];
+    for (let i=0;i<=64;i++){ const p=c0+period*i/64, i0=Math.floor(p); cyc.push([cx0+(cx1-cx0)*i/64, cy - (x[i0]+(x[i0+1]-x[i0])*(p-i0))*32]); }
+    return svg(`<rect x="10" y="10" width="400" height="84" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${marks}${wave.join("")}${loop}
+      <rect x="${bx0}" y="${by0}" width="${bx1-bx0}" height="${by1-by0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="2"/>
+      <line x1="${bx0}" y1="${f1(bys(.15))}" x2="${bx1}" y2="${f1(bys(.15))}" stroke="${C.ink}" stroke-dasharray="4 4"/>
+      ${path(curve, C.violet, 2.5)}${found ? `<line x1="${f1(bxs(found))}" y1="${by0}" x2="${f1(bxs(found))}" y2="${by1}" stroke="${C.pink}" stroke-width="3"/>` : ""}
+      <text x="${bx0}" y="${by0-6}" class="ax">${found ? `LAG ${found} → ${hz.toFixed(1)} HZ` : "NO DIP: NO PITCH"}</text>
+      <rect x="${cx0}" y="${by0}" width="${cx1-cx0}" height="${by1-by0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="2"/>${path(cyc, C.ink, 2.5)}
+      <text x="${cx0}" y="${by0-6}" class="ax">ONE CUT CYCLE</text>`,
+      H, `Sample: a ${s.tone} pluck, its pitch found at ${hz.toFixed(1)} Hz, eight cycles cut from it`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

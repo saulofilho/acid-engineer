@@ -1,5 +1,6 @@
 // AudioWorklet that runs the ACID ENGINEER C++ core (standalone WASM).
-// Main thread -> worklet: {type:"init", bytes} first, then param / step / note / play / stop.
+// Main thread -> worklet: {type:"init", bytes} first, then param / step / note / play / stop,
+// and {type:"sound", data} (a loaded file; empty data clears it), answered with {type:"soundInfo"}.
 // Worklet -> main thread, about 45 times a second: {type:"tele", fc, voices, steps:[{i,acc,t}], scope}.
 const TELE_BLOCKS = 8;   // 8 x 128 samples between telemetry messages
 const SCOPE = 1024;
@@ -35,6 +36,14 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
       case "note": m.on ? x.ae_note_on(m.m) : x.ae_note_off(m.m); this.active = true; break;
       case "play": x.ae_play(); this.active = true; break;
       case "stop": x.ae_stop(); break;
+      case "sound": {
+        // The core builds the Sound between two process() calls, so one buffer is enough.
+        const n = Math.min(m.data.length, x.ae_sound_max());
+        new Float32Array(x.memory.buffer, x.ae_sound_data(), n).set(m.data.subarray(0, n));
+        x.ae_sound_build(n);
+        this.port.postMessage({type:"soundInfo", id:m.id, info:{hz:x.ae_sound_hz(), root:x.ae_sound_root(), cut:x.ae_sound_cut(), cycles:x.ae_sound_cycles()}});
+        break;
+      }
     }
   }
   process(_inputs, outputs){
