@@ -5,7 +5,10 @@
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const f1 = v => +v.toFixed(1);
 
-export const C = {ink:"#0C0F0A",paper:"#F5F6F8",yellow:"#FBFF12",red:"#FF004D",violet:"#9101F7",blue:"#00C8FF",pink:"#F71B9C",green:"#40FF00",orange:"#FF5400",sky:"#41EAD4"};
+// The chosen style (js/themes.js runs first, in <head>); Neon when it is missing.
+export const THEME = (typeof window!=="undefined" && window.AE_THEME) || {id:"neon", face:"sticker", c:{}, ui:{}};
+export const C = {ink:"#0C0F0A",paper:"#F5F6F8",yellow:"#FBFF12",red:"#FF004D",violet:"#9101F7",blue:"#00C8FF",pink:"#F71B9C",green:"#40FF00",orange:"#FF5400",sky:"#41EAD4",
+  panel:"#2A2148",onPanel:"#EEEAF8",panel2:"#3B2F66",onPanel2:"#EEEAF8", ...THEME.c, ...THEME.ui};
 const INK = C.ink, LW = 5;
 const COLS = ["yellow","red","violet","blue","pink","green","orange","sky"];
 const PAIRS = [["violet","yellow"],["red","yellow"],["blue","pink"],["green","yellow"],["pink","violet"],["ink","paper"],["yellow","red"],
@@ -47,12 +50,23 @@ export function ladderDb(f, fc, resDb){
 export const filterDb = (f, fc, res, model) => model==="ladder" ? ladderDb(f, fc, res) : lpDb(f, fc, res);
 // Mirrored response: passband = lips, roll-off lifts the corners, resonance peak = dimples.
 export function mouthD(fc, q, model){
-  let d="";
+  const pts=[];
   for (let i=0;i<=48;i++){
     const u=i/24-1, f=35*Math.pow(16000/35,Math.abs(u));
     const db=Math.max(-34,Math.min(24,filterDb(f,fc,q,model)));
-    d+=(i?"L":"M")+f1(120+u*62)+" "+f1(150+.55*db-12*u*u);
+    pts.push([120+u*62, 150+.55*db-12*u*u]);
   }
+  if (THEME.face==="pixel") return cellsD(pts, THEME.fp||{});
+  return pts.map(([x,y],i)=>(i?"L":"M")+f1(x)+" "+f1(y)).join("");
+}
+// Pixel styles: every grid cell the curve passes through, as filled squares.
+function cellsD(pts, {cw=12, ch=12}){
+  const on=new Set(); let d="";
+  for (let i=1;i<pts.length;i++){
+    const [x0,y0]=pts[i-1], [x1,y1]=pts[i], n=Math.ceil(Math.hypot(x1-x0,y1-y0)/(Math.min(cw,ch)/3))+1;
+    for (let k=0;k<=n;k++){ const t=k/n; on.add(Math.floor((x0+(x1-x0)*t)/cw)+","+Math.floor((y0+(y1-y0)*t-ch/2)/ch)); }
+  }
+  for (const c of on){ const [i,j]=c.split(",").map(Number); d+=`M${i*cw} ${j*ch+ch/2}h${cw}v${ch}h${-cw}z`; }
   return d;
 }
 
@@ -72,19 +86,139 @@ export const ICON = {
 };
 const ICON_NAMES = Object.keys(ICON);
 
-/* ---------- the face (viewBox 0 0 240 240) ---------- */
-export function faceInner({fc=420,q=14,mood="idle",live=false,model="2-pole"}={}){
-  const skin = mood==="drive" ? C.orange : C.yellow, acc = mood==="accent";
-  const spk=(cx,cy)=>`<path transform="translate(${cx-27} ${cy-27}) scale(.54)" d="${SPARK}" fill="${INK}"/>`;
-  const cheeks = (mood==="grin"||acc) ? `<ellipse cx="58" cy="140" rx="15" ry="9" fill="${C.pink}"/><ellipse cx="182" cy="140" rx="15" ry="9" fill="${C.pink}"/>` : "";
-  const sweat = mood==="drive" ? `<path d="M207 34c9 13 13 21 13 27a13 13 0 0 1-26 0c0-6 4-14 13-27z" fill="${C.sky}" stroke="${INK}" stroke-width="5"/>` : "";
-  return `<g class="face${live?" live":""}">
-    <circle cx="129" cy="130" r="100" fill="${INK}"/>
-    <circle class="skin" cx="120" cy="120" r="100" fill="${skin}" stroke="${INK}" stroke-width="8"/>${cheeks}
+/* ---------- the face (viewBox 0 0 240 240) ----------
+ * One drawing per style. Every face has the same parts, which the pages drive:
+ * .skin (recoloured by drive, see paintSkin), .eyesN / .eyesS (normal and star eyes,
+ * swapped on accents) and .mouth (its d is the live filter curve, from mouthD). */
+let FID = 0;
+const spark=(cx,cy,s,fill,extra="")=>`<path transform="translate(${f1(cx-50*s)} ${f1(cy-50*s)}) scale(${s})" d="${SPARK}" fill="${fill}"${extra}/>`;
+const sweatD="M207 34c9 13 13 21 13 27a13 13 0 0 1-26 0c0-6 4-14 13-27z";
+const FACES = {
+  // Neon: flat sticker with a hard offset shadow
+  sticker(o){
+    const acc=o.mood==="accent";
+    const cheeks = (o.mood==="grin"||acc) ? `<ellipse cx="58" cy="140" rx="15" ry="9" fill="${C.pink}"/><ellipse cx="182" cy="140" rx="15" ry="9" fill="${C.pink}"/>` : "";
+    const sweat = o.mood==="drive" ? `<path d="${sweatD}" fill="${C.sky}" stroke="${INK}" stroke-width="5"/>` : "";
+    return `<circle cx="129" cy="130" r="100" fill="${INK}"/>
+    <circle class="skin" cx="120" cy="120" r="100" fill="${o.skin}" stroke="${INK}" stroke-width="8"/>${cheeks}
     <g class="eyesN"${acc?' style="display:none"':""}><rect x="80" y="58" width="22" height="54" rx="11" fill="${INK}"/><rect x="138" y="58" width="22" height="54" rx="11" fill="${INK}"/><circle cx="88" cy="70" r="4.5" fill="${C.paper}"/><circle cx="146" cy="70" r="4.5" fill="${C.paper}"/></g>
-    <g class="eyesS"${acc?"":' style="display:none"'}>${spk(91,84)}${spk(149,84)}</g>
-    <path class="mouth" d="${mouthD(fc,q,model)}" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${sweat}
-  </g>`;
+    <g class="eyesS"${acc?"":' style="display:none"'}>${spark(91,84,.54,INK)}${spark(149,84,.54,INK)}</g>
+    <path class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${sweat}`;
+  },
+  // C64, DOS, EGA: built from grid cells (EGA: tall cells and a checker dither)
+  pixel(o, {cw=12, ch=12, dither=false}){
+    const acc=o.mood==="accent", R=100, sq=(x,y,w=cw,h=ch)=>`M${x} ${y}h${w}v${h}h${-w}z`;
+    let skin="", edge="", dith="", all="";
+    for (let y=0;y<240;y+=ch) for (let x=0;x<240;x+=cw){
+      const dx=x+cw/2-120, dy=y+ch/2-120, d=Math.hypot(dx,dy);
+      if (d>R) continue;
+      all+=sq(x,y);
+      if (d>R-Math.max(cw,ch)*.9) edge+=sq(x,y);
+      else { skin+=sq(x,y); if (dither && dx+dy>55 && ((x/cw+y/ch)%2===0)) dith+=sq(x,y); }
+    }
+    const snapX=v=>Math.round(v/cw)*cw, snapY=v=>Math.round(v/ch)*ch;
+    const ew=Math.max(cw,24-24%cw), eh=snapY(52), ey=snapY(60);
+    const eye=x=>sq(snapX(x),ey,ew,eh);
+    const cross=(x,y)=>{ const X=snapX(x), Y=snapY(y); return sq(X,Y-ch*1)+sq(X-cw,Y)+sq(X,Y)+sq(X+cw,Y)+sq(X,Y+ch); };
+    const cheeks = (o.mood==="grin"||acc) ? `<path d="${sq(snapX(46),snapY(136),cw*2,ch)}${sq(snapX(170),snapY(136),cw*2,ch)}" fill="${C.pink}"/>` : "";
+    const sweat = o.mood==="drive" ? `<path d="${sq(snapX(204),snapY(30),cw,ch)}${sq(snapX(196),snapY(30)+ch,cw*2,ch)}" fill="${C.sky}"/>` : "";
+    return `<path d="${all}" transform="translate(${cw} ${ch})" fill="${INK}"/>
+    <path class="skin" d="${skin}" fill="${o.skin}"/><path d="${edge}" fill="${INK}"/>${dith?`<path d="${dith}" fill="${INK}" fill-opacity=".45"/>`:""}${cheeks}
+    <g class="eyesN"${acc?' style="display:none"':""}><path d="${eye(80)}${eye(138)}" fill="${INK}"/><path d="${sq(snapX(80),ey,cw/2,ch/2)}${sq(snapX(138),ey,cw/2,ch/2)}" fill="${C.paper}"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}><path d="${cross(88,84)}${cross(148,84)}" fill="${INK}"/></g>
+    <path class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="${INK}"/>${sweat}`;
+  },
+  // Win 95: a raised grey button with a flat face in it
+  bevel(o){
+    const acc=o.mood==="accent";
+    const cheeks = (o.mood==="grin"||acc) ? `<rect x="54" y="132" width="22" height="10" fill="${C.pink}"/><rect x="164" y="132" width="22" height="10" fill="${C.pink}"/>` : "";
+    return `<rect x="6" y="6" width="228" height="228" fill="#C0C0C0" stroke="#000" stroke-width="4"/>
+    <path d="M12 226V12H226" fill="none" stroke="#fff" stroke-width="8"/><path d="M14 224H224V14" fill="none" stroke="#808080" stroke-width="8"/>
+    <circle class="skin" cx="120" cy="120" r="86" fill="${o.skin}" stroke="#000" stroke-width="5"/>${cheeks}
+    <g class="eyesN"${acc?' style="display:none"':""}><rect x="84" y="70" width="16" height="30" fill="#000"/><rect x="140" y="70" width="16" height="30" fill="#000"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}>${spark(92,86,.4,"#000")}${spark(148,86,.4,"#000")}</g>
+    <path class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke="#000" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>`;
+  },
+  // Matrix: a ring of characters, scanlines, a mouth written in digits.
+  // Phosphor: the same screen as an LCD, the mouth in segments.
+  glyph(o, {chars="", lcd=false}){
+    const acc=o.mood==="accent", id="fg"+(FID++), col=C.yellow;
+    let ring="";
+    if (chars) for (let i=0;i<36;i++){ const a=i/36*Math.PI*2, x=120+100*Math.cos(a), y=120+100*Math.sin(a);
+      ring+=`<text x="${f1(x)}" y="${f1(y)}" transform="rotate(${f1(a*180/Math.PI+90)} ${f1(x)} ${f1(y)})">${chars[(i*7)%chars.length]}</text>`; }
+    const mouthText = chars ? `<text style="font-family:var(--mono)" font-size="17" fill="${col}" dy="6"><textPath href="#${id}m">${(chars+chars.split("").reverse().join("")).repeat(14)}</textPath></text>`
+      : `<use href="#${id}m" stroke="${col}" stroke-width="10" stroke-dasharray="11 4"/>`;
+    return `<defs><pattern id="${id}s" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="2" fill="${col}" fill-opacity=".14"/></pattern>
+      <path id="${id}m" class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke-linecap="${lcd?"butt":"round"}" stroke-linejoin="round"/></defs>
+    <circle cx="120" cy="120" r="104" fill="${INK}"/><circle cx="120" cy="120" r="104" fill="url(#${id}s)"/>
+    <circle class="skin" data-paint="stroke" cx="120" cy="120" r="${chars?86:100}" fill="none" stroke="${o.skin}" stroke-width="${lcd?6:3}"${lcd?' stroke-dasharray="22 6"':""}/>
+    ${ring?`<g style="font-family:var(--mono)" font-size="18" fill="${col}" text-anchor="middle" dominant-baseline="middle">${ring}</g>`:""}
+    <g class="eyesN"${acc?' style="display:none"':""}><rect x="80" y="58" width="22" height="54" fill="${col}"/><rect x="138" y="58" width="22" height="54" fill="${col}"/><rect x="80" y="58" width="22" height="54" fill="url(#${id}s)"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}>${spark(91,84,.5,col)}${spark(149,84,.5,col)}</g>
+    <use href="#${id}m" stroke="${col}" stroke-width="22" stroke-opacity=".16"/>${mouthText}`;
+  },
+  // Cyberpunk: bent neon tubes on black, each with a glow
+  tube(o){
+    const acc=o.mood==="accent", id="ft"+(FID++);
+    const glow=(href,col,w)=>`<use href="#${href}" stroke="${col}" stroke-width="${w*3}" stroke-opacity=".18"/><use href="#${href}" stroke="${col}" stroke-width="${w}"/><use href="#${href}" stroke="#fff" stroke-width="${f1(w/3)}" stroke-opacity=".85"/>`;
+    const cheeks = (o.mood==="grin"||acc) ? `<path d="M46 142h24M170 142h24" stroke="${C.pink}" stroke-width="5" stroke-linecap="round"/>` : "";
+    return `<defs><path id="${id}m" class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="${id}e" d="M91 64V106M149 64V106" fill="none" stroke-linecap="round"/>
+      <path id="${id}x" d="M91 66V102M73 84H109M78 71L104 97M104 71L78 97M149 66V102M131 84H167M136 71L162 97M162 71L136 97" fill="none" stroke-linecap="round"/></defs>
+    <circle cx="120" cy="120" r="106" fill="${INK}"/>
+    <g class="skin" data-paint="stroke" stroke="${o.skin}" fill="none"><circle cx="120" cy="120" r="98" stroke-width="20" stroke-opacity=".2"/><circle cx="120" cy="120" r="98" stroke-width="7"/></g><circle cx="120" cy="120" r="98" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".8"/>
+    <g class="eyesN"${acc?' style="display:none"':""}>${glow(id+"e",C.blue,9)}</g>
+    <g class="eyesS"${acc?"":' style="display:none"'}>${glow(id+"x",C.yellow,6)}</g>${cheeks}
+    ${glow(id+"m",C.pink,9)}`;
+  },
+  // Noir: one-bit ink on cream, hatched shade, one red full stop
+  ink(o){
+    const acc=o.mood==="accent", id="fn"+(FID++);
+    return `<defs><pattern id="${id}h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="${INK}"/></pattern>
+      <mask id="${id}k" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240"><circle cx="120" cy="120" r="100" fill="#fff"/><circle cx="96" cy="96" r="100" fill="#000"/></mask></defs>
+    <circle class="skin" cx="120" cy="120" r="100" fill="${o.skin}" stroke="${INK}" stroke-width="7"/>
+    <rect width="240" height="240" fill="url(#${id}h)" mask="url(#${id}k)"/>
+    <g class="eyesN"${acc?' style="display:none"':""}><ellipse cx="91" cy="86" rx="10" ry="25" fill="${INK}"/><ellipse cx="149" cy="86" rx="10" ry="25" fill="${INK}"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}>${spark(91,84,.48,INK)}${spark(149,84,.48,INK)}</g>
+    <path class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="196" cy="176" r="${o.mood==="drive"?9:6}" fill="${C.red}"/>`;
+  },
+  // Proof: a print with the colour plate off register and halftone dots in the shade
+  halftone(o){
+    const acc=o.mood==="accent", id="fh"+(FID++);
+    const cheeks = (o.mood==="grin"||acc) ? `<circle cx="60" cy="142" r="14" fill="url(#${id}p)"/><circle cx="180" cy="142" r="14" fill="url(#${id}p)"/>` : "";
+    return `<defs><pattern id="${id}d" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="4.5" cy="4.5" r="2.4" fill="${INK}"/></pattern>
+      <pattern id="${id}p" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(75)"><circle cx="3.5" cy="3.5" r="2.6" fill="${C.pink}"/></pattern>
+      <mask id="${id}k" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240"><circle cx="120" cy="120" r="100" fill="#fff"/><circle cx="100" cy="98" r="96" fill="#000"/></mask>
+      <path id="${id}m" class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/></defs>
+    <circle class="skin" cx="127" cy="126" r="100" fill="${o.skin}"/>${cheeks}
+    <rect width="240" height="240" fill="url(#${id}d)" mask="url(#${id}k)"/>
+    <circle cx="120" cy="120" r="100" fill="none" stroke="${INK}" stroke-width="4"/>
+    <g class="eyesN"${acc?' style="display:none"':""}><rect x="82" y="60" width="18" height="50" rx="9" fill="${INK}"/><rect x="140" y="60" width="18" height="50" rx="9" fill="${INK}"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}>${spark(91,84,.5,INK)}${spark(149,84,.5,INK)}</g>
+    <use href="#${id}m" stroke="${C.pink}" stroke-width="9" transform="translate(5 4)"/><use href="#${id}m" stroke="${INK}" stroke-width="7"/>`;
+  },
+  // Caipora: a face on squared paper, diamond eyes
+  losango(o){
+    const acc=o.mood==="accent", id="fl"+(FID++);
+    const dia=(cx,cy,w,h)=>`M${cx} ${cy-h}L${cx+w} ${cy}L${cx} ${cy+h}L${cx-w} ${cy}Z`;
+    const cheeks = (o.mood==="grin"||acc) ? `<path d="${dia(60,142,14,9)}${dia(180,142,14,9)}" fill="${C.pink}"/>` : "";
+    const sweat = o.mood==="drive" ? `<path d="${dia(206,52,10,18)}" fill="${C.sky}" stroke="${INK}" stroke-width="4"/>` : "";
+    return `<defs><pattern id="${id}g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0V20H0" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="1.5"/></pattern>
+      <clipPath id="${id}c"><circle cx="120" cy="120" r="100"/></clipPath></defs>
+    <circle cx="127" cy="127" r="100" fill="${INK}"/>
+    <circle class="skin" cx="120" cy="120" r="100" fill="${o.skin}"/>
+    <rect width="240" height="240" fill="url(#${id}g)" clip-path="url(#${id}c)"/>
+    <circle cx="120" cy="120" r="100" fill="none" stroke="${INK}" stroke-width="6"/>${cheeks}
+    <g class="eyesN"${acc?' style="display:none"':""}><path d="${dia(91,85,13,28)}${dia(149,85,13,28)}" fill="${INK}"/></g>
+    <g class="eyesS"${acc?"":' style="display:none"'}><path d="${dia(91,85,20,20)}${dia(149,85,20,20)}" fill="none" stroke="${INK}" stroke-width="6"/><path d="${dia(91,85,6,6)}${dia(149,85,6,6)}" fill="${INK}"/></g>
+    <path class="mouth" d="${mouthD(o.fc,o.q,o.model)}" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>${sweat}`;
+  },
+};
+export function faceInner({fc=420,q=14,mood="idle",live=false,model="2-pole",skin=null}={}){
+  const draw = FACES[THEME.face] || FACES.sticker;
+  const o = {fc, q, mood, model, skin: skin || (mood==="drive" ? C.orange : C.yellow)};
+  return `<g class="face${live?" live":""}">${draw(o, THEME.fp||{})}</g>`;
 }
 
 /* ---------- our synth, the hero object (viewBox 0 0 620 440) ---------- */
@@ -291,6 +425,8 @@ export function flip(list, n){
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(a,b,t)=>{ const A=hex(a),B=hex(b); return "rgb("+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(",")+")"; };
 /** Face colour for a drive amount 0..1: yellow, then orange, then towards red. */
+/** Recolour a face's skin (fill, or stroke for outline styles). */
+export const paintSkin = (el, col) => el.setAttribute(el.dataset.paint==="stroke" ? "stroke" : "fill", col);
 export const skinFor = d => d<.6 ? mix(C.yellow,C.orange,d/.6) : mix(C.orange,C.red,(d-.6)/.4*.7);
 /** Star eyes and a bump on every live face, for 150 ms. */
 export function faceHit(faces){

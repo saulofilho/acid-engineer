@@ -1,6 +1,6 @@
 // /play/ — the single ACID ENGINEER UI, talking to the engine interface.
 // Phase 1: the C++ core in WASM (engine-wasm.js); add ?engine=standin for the phase 0 stand-in.
-import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAnims, flip, grain, skinFor, faceHit, reduceMotion} from "./art.js";
+import {C, f1, mouthD, faceInner, makeTile, poster, LOCKUP, bind, mount, stepAnims, flip, grain, skinFor, paintSkin, faceHit, reduceMotion} from "./art.js";
 import {StandInEngine} from "./engine.js";
 import {WasmEngine} from "./engine-wasm.js";
 import {PluginEngine} from "./engine-plugin.js";
@@ -53,7 +53,7 @@ function knob(p, i){
   const live = p.phase<=LIVE, el = document.createElement("div");
   el.className = "knob"+(live?"":" off"); el.dataset.param = p.id;
   el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">
-    <path d="${arcD(1)}" fill="none" stroke="${C.ink}" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
+    <path d="${arcD(1)}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="7" stroke-linecap="round"/>
     <path class="val" fill="none" stroke="${C.violet}" stroke-width="7" stroke-linecap="round"/>
     <circle cx="53" cy="56" r="28" fill="${C.ink}"/><circle cx="50" cy="52" r="28" fill="${KCOL[i%KCOL.length]}" stroke="${C.ink}" stroke-width="5"/>
     <circle cx="50" cy="52" r="14" fill="${C.paper}" stroke="${C.ink}" stroke-width="4"/>
@@ -134,7 +134,7 @@ let saveT = 0;
 function persist(){ if (inPlugin) return; clearTimeout(saveT); saveT = setTimeout(()=>{ try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch {} }, 300); }
 function set(id, v){
   state.v[id] = v; engine.setParam(id, v); views.get(id)?.update(v);
-  if (id==="amp.drive") liveSkins.forEach(s=>s.setAttribute("fill", skinFor(v)));
+  if (id==="amp.drive") liveSkins.forEach(s=>paintSkin(s, skinFor(v)));
   persist();
 }
 function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0})); }
@@ -283,7 +283,7 @@ let restored = false;
 if (inPlugin){
   // The host owns the state: load what the plugin holds, and follow host changes.
   const showPlaying = () => { const b=$("#play"); b.textContent = engine.playing ? "Stop" : "Play"; b.setAttribute("aria-pressed", String(engine.playing)); };
-  engine.onHostParam = (id, v) => { state.v[id] = v; views.get(id)?.update(v); if (id==="amp.drive") liveSkins.forEach(s=>s.setAttribute("fill", skinFor(v))); };
+  engine.onHostParam = (id, v) => { state.v[id] = v; views.get(id)?.update(v); if (id==="amp.drive") liveSkins.forEach(s=>paintSkin(s, skinFor(v))); };
   const hs = await engine.hostState();
   if (hs){ try { applyPreset(hs); restored = true; } catch {} showPlaying(); }
   engine.onHostState = s => { try { applyPreset(s); showPlaying(); } catch {} };

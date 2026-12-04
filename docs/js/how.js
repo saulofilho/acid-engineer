@@ -164,7 +164,7 @@ demo("drive", {
   draw: s => {
     const curve=[]; for (let i=0;i<=100;i++){ const x=-1+2*i/100; curve.push([10+i*1.6, 105-90*shape(x,s.d)]); }
     const sine=[], clip=[]; for (let i=0;i<=220;i++){ const ph=i/220*2, x=.9*Math.sin(2*Math.PI*ph); sine.push([190+i, 105-80*x]); clip.push([190+i, 105-80*shape(x,s.d)]); }
-    const face = `<g transform="translate(330 128) scale(.34)">${faceInner({fc:900,q:10,mood:s.d>.6?"drive":"idle"}).replace(/(class="skin"[^>]*?fill=")[^"]*/, "$1"+skinFor(s.d))}</g>`;
+    const face = `<g transform="translate(330 128) scale(.34)">${faceInner({fc:900,q:10,mood:s.d>.6?"drive":"idle",skin:skinFor(s.d)})}</g>`;
     return svg(`<rect x="10" y="15" width="160" height="180" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
       <line x1="10" y1="105" x2="170" y2="105" stroke="${C.ink}" stroke-opacity=".3" stroke-width="2"/><line x1="90" y1="15" x2="90" y2="195" stroke="${C.ink}" stroke-opacity=".3" stroke-width="2"/>
       ${path(curve, C.violet, 5)}<text x="10" y="212" class="ax">IN → OUT, k = ${driveK(s.d).toFixed(1)}</text>
