@@ -238,6 +238,7 @@ def fig_alias():
     f.text((x0 + x1) / 2, 146, "oversampling of the filter-and-drive section", 7.5, "middle", fill=GREY)
     f.save(os.path.join(OUT, "alias.svg"))
     NUM.update({f"alias_{k}_db": v for k, v in a.items()})
+    NUM["e5_hz"] = round(55.0 * 2 ** (43 / 12), 1)  # the aliasing test's note: A1 (55 Hz) + 43 semitones
 
 
 # ------------------------------------------------------------------ figure 6: CPU

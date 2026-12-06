@@ -129,7 +129,7 @@ bandpasses at the first three formants of five vowels, taken from Peterson and B
 <p>After the filters, a tanh drive adds harmonics; both the ladder's feedback and the drive are non-linear,
 so they create frequencies above Nyquist that fold back. With oversampling on, the filter-and-drive
 section runs at 2x or 4x the sample rate between stages of a 31-tap halfband FIR (a Kaiser-windowed sinc).
-The tests measure the effect on a hard-driven E5 (1318.5&nbsp;Hz), counting as alias the energy more than
+The tests measure the effect on a hard-driven E5 ({{e5_hz}}&nbsp;Hz), counting as alias the energy more than
 60&nbsp;Hz away from any harmonic ([#fig-alias]): it falls from &minus;24.8&nbsp;dB at 1x to &minus;35.1&nbsp;dB
 at 2x and &minus;41.8&nbsp;dB at 4x.</p>
 <figure id="fig-alias">
@@ -193,7 +193,7 @@ core reports.</p>
 was measured ([#fig-responses], dashed). For the 2-pole, the four state-variable outputs, the comb and the
 formant type, the two agree within 0.14&nbsp;dB everywhere the mouth is drawn. The ladder agrees within
 0.31&nbsp;dB for a quiet input, but not for a loud one: at full scale, the soft-clipped feedback flattens the
-resonance, and at 854&nbsp;Hz the core gives &minus;7.9&nbsp;dB where the face draws +3.7&nbsp;dB, an
+resonance, and at 854&nbsp;Hz the core gives {{ladder_loud_core_db}}&nbsp;dB where the face draws +{{ladder_loud_mouth_db}}&nbsp;dB, an
 11.5&nbsp;dB difference. The face shows the ladder's small-signal response; the oscillators feed the filter
 at close to full scale, so a loud ladder note sounds less resonant than its face looks.</p>
 

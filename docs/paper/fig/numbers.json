@@ -29,6 +29,7 @@
  "cpu_wasm_1v_1x_pct": 0.39,
  "cpu_wasm_1v_2x_pct": 0.7,
  "cpu_wasm_1v_4x_pct": 1.26,
+ "e5_hz": 659.3,
  "equiv": {
   "filters": {
    "max_err": 3.05e-05,

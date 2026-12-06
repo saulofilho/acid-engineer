@@ -74,17 +74,18 @@ paper-measure: build/native_test $(WASM)
 	./build/native_test > build/paper/checks.log
 	node tests/wasm_equivalence.mjs > build/paper/equiv.log
 
-# Figure 1: /play/ captured headless (serve docs/ on port 8891 first), cropped to the top row.
+# Figure 1: the top row of /play/ captured headless (serve docs/ on port 8891 first).
 paper-shot:
-	@mkdir -p build/paper docs/paper/fig
-	"$(CHROME)" --headless=new --user-data-dir=build/paper/chrome-shot --hide-scrollbars \
-	  --window-size=1440,1000 --virtual-time-budget=5000 --screenshot=build/paper/play.png http://localhost:8891/play/
-	sips -c 470 1270 --cropOffset 228 88 build/paper/play.png --out docs/paper/fig/play.png
+	node $(KIT)/tools/shot.mjs http://localhost:8891/play/ docs/paper/fig/play.png \
+	  --selector '.rack > :nth-child(-n+3)' --pad 4 --scale 2
 
+# Built, printed, then checked: every decimal has a source, no page leaves a blank column foot.
 paper:
 	python3 docs/paper/figures.py
 	node $(KIT)/tools/build.mjs docs/paper/paper.src.html
 	node $(KIT)/tools/paper-pdf.mjs docs/paper/index.html docs/paper/acid-engineer-paper.pdf
+	node $(KIT)/tools/check-numbers.mjs docs/paper/index.html --source build/paper/checks.log
+	swift $(KIT)/tools/pdf-pages.swift docs/paper/acid-engineer-paper.pdf --gaps
 
 .PHONY: paper paper-measure paper-shot
 
