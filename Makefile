@@ -60,5 +60,33 @@ plugin: params
 	$(PLUGIN_ENV) cmake -B build-plugin -G Ninja -DCMAKE_BUILD_TYPE=Release
 	$(PLUGIN_ENV) cmake --build build-plugin
 
+# The paper (docs/paper), built with paper-kit (github.com/saulofilho/paper-kit), cloned next to this repo.
+KIT ?= ../paper-kit
+CHROME ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+# Measure the core: filter responses, aliasing, CPU (native and WASM), the face's curves; keep the test logs.
+paper-measure: build/native_test $(WASM)
+	@mkdir -p build/paper out
+	$(CXX) $(CXXFLAGS) -o build/paper/measure tools/paper_measure.cpp $(CORE) $(TEST_LDFLAGS)
+	./build/paper/measure > build/paper/measure.json
+	node tools/paper_mouth.mjs build/paper/measure.json > build/paper/mouth.json
+	node tools/paper_bench.mjs > build/paper/bench-wasm.json
+	./build/native_test > build/paper/checks.log
+	node tests/wasm_equivalence.mjs > build/paper/equiv.log
+
+# Figure 1: /play/ captured headless (serve docs/ on port 8891 first), cropped to the top row.
+paper-shot:
+	@mkdir -p build/paper docs/paper/fig
+	"$(CHROME)" --headless=new --user-data-dir=build/paper/chrome-shot --hide-scrollbars \
+	  --window-size=1440,1000 --virtual-time-budget=5000 --screenshot=build/paper/play.png http://localhost:8891/play/
+	sips -c 470 1270 --cropOffset 228 88 build/paper/play.png --out docs/paper/fig/play.png
+
+paper:
+	python3 docs/paper/figures.py
+	node $(KIT)/tools/build.mjs docs/paper/paper.src.html
+	node $(KIT)/tools/paper-pdf.mjs docs/paper/index.html docs/paper/acid-engineer-paper.pdf
+
+.PHONY: paper paper-measure paper-shot
+
 clean:
 	rm -rf build out build-plugin

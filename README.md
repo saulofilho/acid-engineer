@@ -41,6 +41,11 @@ and a How it works page. Next: phase 5 (modulation).
   autosave in the browser). The Guided tour button walks through the acid voice one control at
   a time and waits for each task ([`docs/js/tour.js`](docs/js/tour.js)); `/play/?tour=<step>`
   opens it at a step.
+- [`docs/paper/`](docs/paper/index.html): the technical paper, *ACID ENGINEER: One Synthesizer Core,
+  Two Shells, and a Filter With a Face* ([PDF](docs/paper/acid-engineer-paper.pdf), 5 pages, SIGGRAPH
+  style): the voice, the two shells, the equivalence test, CPU cost, and the face measured against
+  the core (it is true within 0.14 dB for every type but the ladder at full scale, which is off by
+  11.5 dB). Built with [paper-kit](https://github.com/saulofilho/paper-kit); see "The paper" below.
 - [`docs/how/`](docs/how/index.html): How it works. Oscillator, filter, envelope, drive, accent
   and slide, sequencer, ladder, ADSR, voices; each with a live demo drawn from the core's formulas and played by the
   core ([`docs/js/how.js`](docs/js/how.js)), and a link into the matching tour step.
@@ -78,6 +83,27 @@ cp -R "build-plugin/AcidEngineer_artefacts/Release/VST3/ACID ENGINEER.vst3" ~/Li
 cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~/Library/Audio/Plug-Ins/Components/
 ```
  Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (last run for phase 2; phases 3–4 not re-run yet), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
+
+## The paper
+
+The paper's figures and numbers come from the core itself. With [paper-kit](https://github.com/saulofilho/paper-kit)
+cloned next to this repository (or `KIT=/path/to/paper-kit`):
+
+```bash
+make paper-measure
+```
+
+That measures the filter responses, the aliasing and the CPU cost (native and WASM), compares the
+face's curves with the core, and saves the test logs in `build/paper/`. Then:
+
+```bash
+make paper
+```
+
+That draws `docs/paper/fig/*.svg` (every number in `fig/numbers.json`), builds `docs/paper/index.html`
+from `paper.src.html` and prints `docs/paper/acid-engineer-paper.pdf`. Figure 1 is a screenshot of
+`/play/`, captured by `make paper-shot` while the pages are served on port 8891. CPU numbers depend on
+the machine.
 
 To see the pages locally:
 

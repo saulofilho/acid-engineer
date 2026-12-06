@@ -1,0 +1,102 @@
+{
+ "alias_1x_db": -24.8,
+ "alias_2x_db": -35.1,
+ "alias_4x_db": -41.8,
+ "checks_alias_1x": -24.8,
+ "core_lines": 1423,
+ "cpu_engines_native_pct": {
+  "granular": 1.8,
+  "harmonic": 4.2,
+  "modal": 1.6,
+  "none": 0.9,
+  "sample": 1.1,
+  "wavetable": 1.3
+ },
+ "cpu_engines_wasm_pct": {
+  "granular": 3.4,
+  "harmonic": 6.3,
+  "modal": 2.9,
+  "none": 1.6,
+  "sample": 1.6,
+  "wavetable": 2.3
+ },
+ "cpu_native_16v_1x_pct": 0.9,
+ "cpu_native_16v_2x_pct": 4.2,
+ "cpu_native_16v_4x_pct": 10.4,
+ "cpu_wasm_16v_1x_pct": 1.6,
+ "cpu_wasm_16v_2x_pct": 7.0,
+ "cpu_wasm_16v_4x_pct": 14.7,
+ "cpu_wasm_1v_1x_pct": 0.39,
+ "cpu_wasm_1v_2x_pct": 0.7,
+ "cpu_wasm_1v_4x_pct": 1.26,
+ "equiv": {
+  "filters": {
+   "max_err": 3.05e-05,
+   "snr_db": 103.8
+  },
+  "granular": {
+   "max_err": 3.05e-05,
+   "snr_db": 98.8
+  },
+  "granular-file": {
+   "max_err": 3.05e-05,
+   "snr_db": 100.3
+  },
+  "harmonic": {
+   "max_err": 3.05e-05,
+   "snr_db": 92.8
+  },
+  "modal": {
+   "max_err": 6.1e-05,
+   "snr_db": 71.6
+  },
+  "sample": {
+   "max_err": 3.05e-05,
+   "snr_db": 95.5
+  },
+  "squelch": {
+   "max_err": 3.05e-05,
+   "snr_db": 100.6
+  },
+  "wavetable": {
+   "max_err": 3.05e-05,
+   "snr_db": 100.1
+  },
+  "wavetable-file": {
+   "max_err": 3.05e-05,
+   "snr_db": 100.8
+  }
+ },
+ "equiv_renders": 9,
+ "how_sections": 17,
+ "ladder_loud_core_db": -7.86,
+ "ladder_loud_mouth_db": 3.65,
+ "mouth_dev_comb_linear_db": 0.11,
+ "mouth_dev_ladder_loud_db": 11.51,
+ "mouth_dev_ladder_loud_hz": 854,
+ "mouth_dev_ladder_quiet_db": 0.31,
+ "mouth_dev_max_other_db": 0.14,
+ "native_checks": 66,
+ "native_failures": 0,
+ "node": "v26.13.1",
+ "params_by_phase": {
+  "0": 11,
+  "2": 6,
+  "3": 7,
+  "4": 7,
+  "5": 2,
+  "6": 1,
+  "7": 3
+ },
+ "params_live": 31,
+ "params_total": 37,
+ "styles": 11,
+ "tour_chapters": [
+  "The acid voice",
+  "Shape and voices",
+  "Five engines",
+  "Two filters"
+ ],
+ "tour_steps": 47,
+ "wasm_kb": 56.0
+}

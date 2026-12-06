@@ -1,0 +1,76 @@
+/* paper-kit, profile "acm": a 1990s SIGGRAPH / ACM proceedings page.
+   One readable column on screen; in print US Letter, two columns, Times body, Helvetica heads.
+   Sections are numbered by CSS (h2, h3 inside .body); give a heading class="nonum" to skip it.
+   A project adds its accent and its own figure rules in local.css, linked after this file. */
+:root { --ink: #111; --mute: #555; --rule: #bbb; --accent: #352879; --paper: #f3f2ee; }
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; color: var(--ink); font: 17px/1.5 "Times New Roman", Times, "Nimbus Roman", serif; }
+article { max-width: 760px; margin: 32px auto; padding: 48px 56px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+a { color: var(--accent); }
+header { text-align: center; margin-bottom: 1.6em; }
+header p { text-align: center; }
+h1 { font: bold 1.9em/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; margin: 0 0 .5em; letter-spacing: -.01em; }
+.byline { margin: 0; font-size: 1.05em; }
+.affil { margin: .1em 0 0; font-size: .9em; color: var(--mute); }
+.pdf-link { font: .85em "Helvetica Neue", Helvetica, Arial, sans-serif; margin: .7em 0 0; }
+h2, h3 { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; break-after: avoid; }
+h2 { font-size: 1.05em; margin: 1.5em 0 .4em; text-transform: uppercase; letter-spacing: .03em; }
+h3 { font-size: .95em; margin: 1.1em 0 .3em; }
+.body { counter-reset: h2; }
+.body h2:not(.nonum) { counter-increment: h2; counter-reset: h3; }
+.body h2:not(.nonum)::before { content: counter(h2); display: inline-block; min-width: 1.6em; }
+.body h3:not(.nonum) { counter-increment: h3; }
+.body h3:not(.nonum)::before { content: counter(h2) "." counter(h3); display: inline-block; min-width: 2.2em; }
+p { margin: 0 0 .6em; text-align: justify; hyphens: auto; }
+.abstract h2 { text-align: center; }
+.abstract p { font-size: .95em; }
+.keywords { font-size: .88em !important; }
+code, pre { font: .84em/1.35 "SF Mono", Menlo, Consolas, monospace; }
+pre.listing { background: #f6f5f0; border-left: 3px solid var(--accent); padding: .6em .8em; overflow-x: auto; break-inside: avoid; }
+.eq { text-align: center; font-size: 1.05em; margin: .5em 0 .7em; }
+ul, ol { padding-left: 1.2em; margin: .2em 0 .7em; }
+li { margin-bottom: .25em; }
+table { border-collapse: collapse; margin: .6em auto 1em; font-size: .85em; break-inside: avoid; }
+caption { caption-side: top; text-align: left; font-size: .95em; margin-bottom: .4em; }
+th, td { padding: .18em .6em; text-align: right; vertical-align: top; }
+th:first-child, td:first-child { text-align: left; }
+table.text th, table.text td, th.l, td.l { text-align: left; }
+thead th { border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--ink); }
+tbody tr:last-child td { border-bottom: 1.5px solid var(--ink); }
+tr.sep td { border-top: 1px solid var(--rule); }
+figure { margin: 1.1em 0; break-inside: avoid; }
+figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+figcaption { font-size: .85em; margin-top: .5em; text-align: justify; }
+.refs { padding-left: 0; list-style: none; font-size: .85em; }
+.refs li { padding-left: 1.4em; text-indent: -1.4em; margin-bottom: .35em; text-align: left; overflow-wrap: anywhere; }
+.repro { font-size: .85em; border-top: 1px solid var(--rule); padding-top: .6em; margin-top: 1.2em; }
+
+@media (max-width: 700px) {
+  body { font-size: 16px; }
+  article { margin: 0; padding: 24px 18px; box-shadow: none; }
+}
+
+@media print {
+  @page { size: letter; margin: 0.75in 0.7in 0.8in; }
+  html { background: #fff; }
+  body { font-size: 9.6pt; line-height: 1.22; }
+  article { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .pdf-link { display: none; }
+  h1 { font-size: 17pt; }
+  header { margin-bottom: 10pt; }
+  .abstract { width: 78%; margin: 0 auto 10pt; }
+  .abstract p { font-size: 9pt; }
+  .body { column-count: 2; column-gap: 0.33in; }
+  h2 { font-size: 9.6pt; margin: 10pt 0 3pt; }
+  h3 { font-size: 9.2pt; margin: 7pt 0 2pt; }
+  p { margin-bottom: 4pt; }
+  figure { margin: 7pt 0; }
+  figure.wide { column-span: all; margin: 8pt 0 10pt; }
+  figure.wide img { max-width: 92%; }
+  figcaption { font-size: 8.2pt; }
+  /* code never overflows a column: wrap, clip, and keep it small */
+  pre.listing { font-size: 6.9pt; white-space: pre-wrap; overflow: hidden; }
+  table { font-size: 8pt; }
+  a { color: inherit; text-decoration: none; }
+}

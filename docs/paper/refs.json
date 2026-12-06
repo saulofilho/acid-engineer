@@ -1,0 +1,369 @@
+[
+ {
+  "id": "valimaki2007",
+  "type": "article-journal",
+  "title": "Antialiasing Oscillators in Subtractive Synthesis",
+  "author": [
+   {
+    "family": "Välimäki",
+    "given": "V."
+   },
+   {
+    "family": "Huovilainen",
+    "given": "A."
+   }
+  ],
+  "container-title": "IEEE Signal Processing Magazine",
+  "publisher": "Institute of Electrical and Electronics Engineers",
+  "volume": "24",
+  "issue": "2",
+  "page": "116-125",
+  "issued": {
+   "date-parts": [
+    [
+     2007,
+     3
+    ]
+   ]
+  },
+  "DOI": "10.1109/msp.2007.323276",
+  "ISSN": [
+   "1053-5888"
+  ]
+ },
+ {
+  "id": "decheveigne2002",
+  "type": "article-journal",
+  "title": "YIN, a fundamental frequency estimator for speech and music",
+  "author": [
+   {
+    "family": "de Cheveigné",
+    "given": "Alain"
+   },
+   {
+    "family": "Kawahara",
+    "given": "Hideki"
+   }
+  ],
+  "container-title": "The Journal of the Acoustical Society of America",
+  "publisher": "Acoustical Society of America",
+  "volume": "111",
+  "issue": "4",
+  "page": "1917-1930",
+  "issued": {
+   "date-parts": [
+    [
+     2002,
+     4,
+     1
+    ]
+   ]
+  },
+  "DOI": "10.1121/1.1458024",
+  "ISSN": [
+   "0001-4966",
+   "1520-8524"
+  ]
+ },
+ {
+  "id": "peterson1952",
+  "type": "article-journal",
+  "title": "Control Methods Used in a Study of the Vowels",
+  "author": [
+   {
+    "family": "Peterson",
+    "given": "Gordon E."
+   },
+   {
+    "family": "Barney",
+    "given": "Harold L."
+   }
+  ],
+  "container-title": "The Journal of the Acoustical Society of America",
+  "publisher": "Acoustical Society of America",
+  "volume": "24",
+  "issue": "2",
+  "page": "175-184",
+  "issued": {
+   "date-parts": [
+    [
+     1952,
+     3,
+     1
+    ]
+   ]
+  },
+  "DOI": "10.1121/1.1906875",
+  "ISSN": [
+   "0001-4966",
+   "1520-8524"
+  ]
+ },
+ {
+  "id": "haas2017",
+  "type": "paper-conference",
+  "title": "Bringing the web up to speed with WebAssembly",
+  "author": [
+   {
+    "family": "Haas",
+    "given": "Andreas"
+   },
+   {
+    "family": "Rossberg",
+    "given": "Andreas"
+   },
+   {
+    "family": "Schuff",
+    "given": "Derek L."
+   },
+   {
+    "family": "Titzer",
+    "given": "Ben L."
+   },
+   {
+    "family": "Holman",
+    "given": "Michael"
+   },
+   {
+    "family": "Gohman",
+    "given": "Dan"
+   },
+   {
+    "family": "Wagner",
+    "given": "Luke"
+   },
+   {
+    "family": "Zakai",
+    "given": "Alon"
+   },
+   {
+    "family": "Bastien",
+    "given": "JF"
+   }
+  ],
+  "container-title": "Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation",
+  "publisher": "ACM",
+  "page": "185-200",
+  "issued": {
+   "date-parts": [
+    [
+     2017,
+     6,
+     14
+    ]
+   ]
+  },
+  "DOI": "10.1145/3062341.3062363",
+  "event-place": "Barcelona",
+  "publisher-place": "New York"
+ },
+ {
+  "id": "zavalishin2018",
+  "type": "book",
+  "title": "The Art of VA Filter Design (rev. 2.1.0)",
+  "author": [
+   {
+    "family": "Zavalishin",
+    "given": "Vadim"
+   }
+  ],
+  "publisher": "Native Instruments",
+  "publisher-place": "Berlin",
+  "issued": {
+   "date-parts": [
+    [
+     2018
+    ]
+   ]
+  }
+ },
+ {
+  "id": "bristowjohnson",
+  "type": "webpage",
+  "title": "Audio EQ Cookbook",
+  "author": [
+   {
+    "family": "Bristow-Johnson",
+    "given": "Robert"
+   }
+  ],
+  "publisher": "W3C",
+  "URL": "https://www.w3.org/TR/audio-eq-cookbook/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "simper2013",
+  "type": "report",
+  "title": "Linear Trapezoidal Integrated State Variable Filter With Low Noise Optimisation",
+  "author": [
+   {
+    "family": "Simper",
+    "given": "Andrew"
+   }
+  ],
+  "publisher": "Cytomic",
+  "issued": {
+   "date-parts": [
+    [
+     2013
+    ]
+   ]
+  },
+  "URL": "https://cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "huovilainen2004",
+  "type": "paper-conference",
+  "title": "Non-Linear Digital Implementation of the Moog Ladder Filter",
+  "author": [
+   {
+    "family": "Huovilainen",
+    "given": "Antti"
+   }
+  ],
+  "container-title": "Proceedings of the 7th International Conference on Digital Audio Effects (DAFx'04)",
+  "event-title": "7th International Conference on Digital Audio Effects (DAFx'04)",
+  "event-place": "Naples",
+  "publisher-place": "Naples",
+  "page": "61-64",
+  "issued": {
+   "date-parts": [
+    [
+     2004
+    ]
+   ]
+  },
+  "URL": "https://www.dafx.de/paper-archive/2004/P_061.PDF",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "roads2001",
+  "type": "book",
+  "title": "Microsound",
+  "author": [
+   {
+    "family": "Roads",
+    "given": "Curtis"
+   }
+  ],
+  "publisher": "MIT Press",
+  "publisher-place": "Cambridge, MA",
+  "issued": {
+   "date-parts": [
+    [
+     2001
+    ]
+   ]
+  }
+ },
+ {
+  "id": "webaudio",
+  "type": "webpage",
+  "title": "Web Audio API",
+  "author": [
+   {
+    "literal": "W3C"
+   }
+  ],
+  "URL": "https://www.w3.org/TR/webaudio/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "juce",
+  "type": "software",
+  "title": "JUCE 8",
+  "author": [
+   {
+    "literal": "Raw Material Software"
+   }
+  ],
+  "URL": "https://juce.com/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "pluginval",
+  "type": "software",
+  "title": "pluginval: a cross-platform plugin validator",
+  "author": [
+   {
+    "literal": "Tracktion"
+   }
+  ],
+  "URL": "https://github.com/Tracktion/pluginval",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     6
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sims1994",
+  "type": "paper-conference",
+  "title": "Evolving virtual creatures",
+  "author": [
+   {
+    "family": "Sims",
+    "given": "Karl"
+   }
+  ],
+  "container-title": "Proceedings of the 21st Annual Conference on Computer Graphics and Interactive Techniques",
+  "publisher": "ACM",
+  "page": "15-22",
+  "issued": {
+   "date-parts": [
+    [
+     1994
+    ]
+   ]
+  },
+  "DOI": "10.1145/192161.192167",
+  "publisher-place": "New York",
+  "event-title": "SIGGRAPH '94",
+  "event-place": "Orlando"
+ }
+]

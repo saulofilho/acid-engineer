@@ -1,0 +1,8 @@
+/* ACID ENGINEER paper: the project's violet over paper-kit's acm profile. */
+:root { --accent: #7A00D6; }
+#fig-play img { border: 1px solid #222; }
+@media print {
+  #fig-play img { max-width: 84%; }
+  #fig-arch img { max-width: 66%; }
+  #fig-responses img { max-width: 100%; }
+}

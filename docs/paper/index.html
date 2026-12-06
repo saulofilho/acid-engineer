@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en" data-style="acm">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="paper-style" content="acm">
+<title>ACID ENGINEER: One Synthesizer Core, Two Shells, and a Filter With a Face</title>
+<link rel="stylesheet" href="paper.css">
+<link rel="stylesheet" href="local.css">
+</head>
+<!-- Source of docs/paper/index.html. Built with paper-kit (github.com/saulofilho/paper-kit):
+     `make paper` draws the figures from build/paper/ (make paper-measure), resolves the
+     citations and numbering, and prints acid-engineer-paper.pdf. Edit this file, not index.html. -->
+<body>
+<article>
+<header>
+  <h1>ACID ENGINEER: One Synthesizer Core, Two Shells, and a Filter With a Face</h1>
+  <p class="byline">saulofilho<br><a href="https://github.com/saulofilho/acid-engineer">github.com/saulofilho/acid-engineer</a></p>
+  <p class="pdf-link"><a href="acid-engineer-paper.pdf">PDF</a> · <a href="../play/">play it in the browser</a> · <a href="../how/">how it works</a> · <a href="../">website</a></p>
+</header>
+
+<section class="abstract">
+  <h2>Abstract</h2>
+  <p>ACID ENGINEER is a study synthesizer: a multi-engine instrument built in the open to learn how such
+  instruments work. One C++ core with no dependencies runs in two shells. On the web it is a standalone
+  WebAssembly module of 56 KB inside an AudioWorklet; in a digital audio workstation it is a JUCE plug-in
+  (VST3, AU and standalone) whose window is the same web page in a WebView. Each of 16 voices mixes a
+  band-limited saw or square with a second oscillator that runs one of five engines (wavetable, harmonic,
+  granular, modal, sample), then two filters with eight types each, a tanh drive and an ADSR amplifier;
+  the filters and the drive can run at 2x or 4x oversampling. The interface draws a face whose mouth is
+  the response of the filter being heard. We describe the voice, the bridge that lets one interface drive
+  both shells, and the tests that keep the two builds equal: 66 native checks and nine renders in which
+  the WebAssembly output matches the native one, eight of them at 92 dB SNR or better. Measured on one
+  laptop, 16 voices at 4x oversampling cost
+  14.7% of a core in WebAssembly. Measuring the face against
+  the core shows where a drawing of a non-linear filter stops being true.</p>
+  <p class="keywords"><b>Keywords:</b> software synthesizer, WebAssembly, AudioWorklet, audio plug-in, virtual analog filters, oversampling, music education.</p>
+</section>
+
+<div class="body">
+<figure  id="fig-play" class="wide">
+  <img src="fig/play.png" alt="The /play/ page: Osc A, Filter with the face screen, Filter 2">
+  
+<figcaption><b>Figure 1:</b> The top row of <code>/play/</code> in the default style, captured headless from the site. The
+  face's mouth is the lowpass response at the current cutoff (420&nbsp;Hz) and resonance (16&nbsp;dB). The
+  same page is the plug-in's window.</figcaption></figure>
+
+<h2>Introduction</h2>
+<p>Modern software synthesizers combine several synthesis techniques in one voice: a wavetable beside a
+granular cloud, two filters in some routing, a modulation matrix over all of it. Their code is closed, so
+the way the parts meet is hard to study. ACID ENGINEER builds such an instrument step by step, in public,
+with each step playable, tested and explained on its own site. It starts from the acid bass line, a
+sawtooth through a resonant lowpass with an envelope, accent and slide, and grows outward from there.</p>
+<p>Two constraints shape the design. The instrument must run in a browser, so anyone can open it, and in a
+DAW, so it can be used for music. And it must teach: the interface carries a guided tour and a page of
+live explanations, both driven by the real engine rather than by a separate model of it.</p>
+<p>This paper describes the state after phases 0 to 4 of the ten planned (Table&nbsp;1 lists what each phase
+made real) and makes these contributions:</p>
+<ul>
+  <li>a synthesizer core that compiles unchanged to native code and to a standalone WebAssembly module
+  with no imports, and an equivalence test that holds the two builds to the same output;</li>
+  <li>one HTML interface for both shells, behind a small engine interface;</li>
+  <li>a voice with five Osc B engines, eight filter types in two slots and an oversampled non-linear section,
+  each part measured in the tests;</li>
+  <li>a measurement of the face, the interface's drawing of the filter, against the core it depicts.</li>
+</ul>
+
+<h2>Overview</h2>
+<p>The page at <code>/play/</code> is the instrument (<a href="#fig-play">Figure&nbsp;1</a>). Six modules sit in a rack: Osc&nbsp;A,
+Filter, Filter&nbsp;2, Osc&nbsp;B, Amp and Mod, with a 16-step sequencer and a keyboard below. Each
+module's header carries a pattern tile drawn from a signal (a zigzag for the saw, rings for resonance)
+and a label that says whether the core already plays it. The Filter module holds a screen with a face.</p>
+
+<p><a href="#fig-arch">Figure&nbsp;2</a> shows the structure. Parameters are defined once, in <code>docs/js/params.json</code> (id,
+range, default, unit, curve, and the phase in which the core makes the parameter real); a script generates
+the core's C++ table from it, and the plug-in builds its host parameters from that table. The core is a
+class that takes parameter changes, notes and sequencer steps, and renders mono blocks. It allocates
+nothing and throws nothing, so the same files compile with clang for the tests and the plug-in, and with
+Emscripten for the web.</p>
+<figure  id="fig-arch" class="wide">
+  <img src="fig/arch.svg" alt="Architecture diagram">
+  
+<figcaption><b>Figure 2:</b> One core, two shells, one interface. The web shell runs the core as a standalone module in an
+  AudioWorklet; the plug-in shell runs it in a JUCE <code>AudioProcessor</code> and shows the same page in a
+  WebView. The interface talks to either through the same engine interface.</figcaption></figure>
+
+<h2>The Voice</h2>
+<p>The engine owns 16 voices. The sequencer always plays voice&nbsp;0, monophonic, with accent and slide;
+keys share voice&nbsp;0 in mono mode (with a legato glide) or take voices 1&ndash;15 in poly mode, where the
+oldest voice, released ones first, is stolen with a 2&nbsp;ms fade. <a href="#fig-voice">Figure&nbsp;3</a> shows one voice.</p>
+<figure  id="fig-voice">
+  <img src="fig/voice.svg" alt="Signal flow of one voice">
+  
+<figcaption><b>Figure 3:</b> One voice. Osc&nbsp;A and Osc&nbsp;B are summed; the two filters and the drive run between
+  halfband stages when oversampling is on; the ADSR amplifier follows. Filters, envelopes and smoothing are
+  updated every 16 samples.</figcaption></figure>
+<h3>Oscillators</h3>
+<p>Osc&nbsp;A is a sawtooth or square with PolyBLEP corrections at each discontinuity
+[Välimäki and Huovilainen 2007]. Osc&nbsp;B runs one of five engines. The wavetable engine reads four built-in tables of
+eight single-cycle frames; every frame is stored as ten band-limited copies made with an FFT, and the voice
+reads the copy whose highest harmonic stays below Nyquist. The harmonic engine sums up to 48 sine partials,
+stretched apart as in a stiff string. The granular engine spawns 35 windowed grains per second from a
+source [Roads 2001]: two seconds of a voice-like tone the core makes at start-up, or a loaded file. The
+modal engine strikes 16 two-pole resonators with a noise burst at every note. The sample engine plays the
+source from a start point and can loop a window from two seconds down to 10&nbsp;ms.</p>
+<p>A loaded file is analysed off the audio thread: its pitch is found with YIN [de Cheveigné and Kawahara 2002] between
+40&nbsp;Hz and 1&nbsp;kHz, eight single cycles are cut from it at that period for a "file" wavetable, and
+the cycles are band-limited like the built-in tables. The shell builds the analysis and hands the finished
+object to the audio thread through a pointer swap.</p>
+<h3>Two Filters</h3>
+<p>Each voice runs Filter&nbsp;1 and Filter&nbsp;2, in series, in parallel, or crossfaded by a Morph knob;
+Filter&nbsp;2 can be off. Both offer eight types. The 2-pole is the biquad lowpass of the cookbook
+[Bristow-Johnson n.d.]. The ladder is a four-pole zero-delay-feedback design [Zavalishin 2018] with a
+soft-clipped feedback path, in the spirit of Huovilainen's non-linear model [Huovilainen 2004]. Four types
+are the outputs of one state-variable filter in the trapezoidal form [Simper 2013]: lowpass, highpass,
+bandpass and notch, the last two normalised to unity at the centre. The comb feeds the signal back after
+one period of the cutoff, so it rings at the cutoff and its multiples. The formant type is three
+bandpasses at the first three formants of five vowels, taken from Peterson and Barney's measurements
+[Peterson and Barney 1952]; the cutoff slides between vowels. <a href="#fig-responses">Figure&nbsp;4</a> shows each type as the core measures it.</p>
+<figure  id="fig-responses" class="wide">
+  <img src="fig/responses.svg" alt="Measured filter responses">
+  
+<figcaption><b>Figure 4:</b> Filter responses measured on the core: a sine at each frequency through the filter, steady-state
+  power out over power in, at 48&nbsp;kHz. (a) The 2-pole and the ladder; the ladder is measured with a quiet
+  (&minus;40&nbsp;dBFS) and a full-scale input, and the dashed lines are the curves the face draws. (b) The
+  four state-variable outputs. The output power counts every frequency, so the loud ladder's spike near 8&nbsp;kHz is distortion from its clipped feedback, not a resonance. (c) The comb at 200&nbsp;Hz, on a linear axis. (d) The formant type at the
+  cutoffs that give "a" and "i".</figcaption></figure>
+<h3>Drive and Oversampling</h3>
+<p>After the filters, a tanh drive adds harmonics; both the ladder's feedback and the drive are non-linear,
+so they create frequencies above Nyquist that fold back. With oversampling on, the filter-and-drive
+section runs at 2x or 4x the sample rate between stages of a 31-tap halfband FIR (a Kaiser-windowed sinc).
+The tests measure the effect on a hard-driven E5 (1318.5&nbsp;Hz), counting as alias the energy more than
+60&nbsp;Hz away from any harmonic (<a href="#fig-alias">Figure&nbsp;5</a>): it falls from &minus;24.8&nbsp;dB at 1x to &minus;35.1&nbsp;dB
+at 2x and &minus;41.8&nbsp;dB at 4x.</p>
+<figure  id="fig-alias">
+  <img src="fig/alias.svg" alt="Aliasing at 1x, 2x and 4x">
+  
+<figcaption><b>Figure 5:</b> Energy away from the harmonics of a driven E5, relative to the whole signal, at each
+  oversampling factor.</figcaption></figure>
+
+<h2>One Core, Two Shells</h2>
+<h3>The Engine Interface</h3>
+<p>The interface was written first, against a small stand-in engine made of Web Audio nodes [W3C n.d.].
+The stand-in fixed the contract every later engine meets: parameter changes, notes, sequencer steps and
+transport go in; telemetry comes out (the current cutoff for the face, the active voices, the sequencer
+steps that fired, and a scope buffer). Three implementations exist: the stand-in (still reachable with
+<code>?engine=standin</code>), the WebAssembly core, and the plug-in.</p>
+<table  id="tab-phases">
+  <caption><b>Table 1:</b> Parameters in <code>params.json</code> by the plan phase that makes them real in the core.
+  Phases 0&ndash;4 are built; the core plays 31 of the 37 parameters.</caption>
+  <thead><tr><th class="l">Phase</th><th class="l">What it added</th><th>Parameters</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td class="l">site, UI, the acid voice</td><td>11</td></tr>
+    <tr><td>2</td><td class="l">16 voices, ladder, ADSR</td><td>6</td></tr>
+    <tr><td>3</td><td class="l">Osc B, five engines</td><td>7</td></tr>
+    <tr><td>4</td><td class="l">two filters, oversampling</td><td>7</td></tr>
+    <tr class="sep"><td>5&ndash;7</td><td class="l">modulation, sequencer, effects (planned)</td><td>6</td></tr>
+  </tbody>
+</table>
+<h3>The Web Shell</h3>
+<p>Emscripten compiles the core to a standalone module with no imports: 56&nbsp;KB that WebAssembly
+[Haas et al. 2017] can instantiate inside the AudioWorklet itself, with no JavaScript runtime. The worklet calls
+the core for every 128-sample block, copies the mono output to the channels, and every eight blocks
+(about 47 times a second at 48&nbsp;kHz) posts telemetry to the page. Nothing is shared between threads;
+GitHub Pages does not send the headers that <code>SharedArrayBuffer</code> needs, so the page and the
+worklet only exchange messages.</p>
+<h3>The Plug-in Shell</h3>
+<p>The plug-in [Raw Material Software n.d.] wraps the same core in an <code>AudioProcessor</code>. Its editor is a WebView that
+loads <code>/play/</code> from resources compiled into the binary; a third engine implementation sends the
+page's commands as JUCE events, and the processor queues them for the audio thread through a lock-free
+FIFO. Telemetry goes back 30 times a second. Host parameters, the pattern, the preset name and a loaded
+sound (as 16-bit PCM) are saved with the host's state, and presets are the same JSON in both shells.</p>
+<h3>Keeping the Builds Equal</h3>
+<p>Native and WebAssembly builds use different compilers and math libraries, so their output need not be
+bit-identical. The equivalence test renders the same material through both: the 16-step "Squelch" pattern,
+each Osc&nbsp;B engine alone, two renders from a loaded file, and the filters. A render passes when its
+SNR is above 90&nbsp;dB or its largest error is at most 2 least-significant bits of 16-bit audio. All nine
+pass (<a href="#fig-equiv">Figure&nbsp;6</a>); the modal render passes on the second rule, with an SNR of 71.6&nbsp;dB, because its
+resonators ring down to a tail where one bit of difference is a large share of the signal.</p>
+<figure  id="fig-equiv">
+  <img src="fig/equiv.svg" alt="SNR of each WASM render against the native one">
+  
+<figcaption><b>Figure 6:</b> The WebAssembly render of each test against the native one. The largest error in every render
+  is one or two steps of 16-bit audio (3.05&times;10<sup>&minus;5</sup> and 6.10&times;10<sup>&minus;5</sup>). The dashed line marks 90&nbsp;dB; the modal render passes on its largest error.</figcaption></figure>
+
+<h2>The Face</h2>
+<p>The face on the Filter screen is drawn in SVG. Its mouth is a path through the filter's response from
+low to high frequencies, clamped to &minus;34&ndash;24&nbsp;dB: a resonant lowpass gives a grin with a
+bump, a notch gives a dent. The page cannot ask the audio thread for a response, so it computes the curve
+from closed forms of each filter type (<code>filterH</code> in <code>art.js</code>), fed with the cutoff the
+core reports.</p>
+<p>To see whether the drawing is true, we evaluated the page's curves at the 121 frequencies where the core
+was measured (<a href="#fig-responses">Figure&nbsp;4</a>, dashed). For the 2-pole, the four state-variable outputs, the comb and the
+formant type, the two agree within 0.14&nbsp;dB everywhere the mouth is drawn. The ladder agrees within
+0.31&nbsp;dB for a quiet input, but not for a loud one: at full scale, the soft-clipped feedback flattens the
+resonance, and at 854&nbsp;Hz the core gives &minus;7.9&nbsp;dB where the face draws +3.7&nbsp;dB, an
+11.5&nbsp;dB difference. The face shows the ladder's small-signal response; the oscillators feed the filter
+at close to full scale, so a loud ladder note sounds less resonant than its face looks.</p>
+
+<h2>Results</h2>
+<p><b>Tests.</b> <code>make</code> regenerates the parameter header, runs 66 native checks, builds the
+module and runs the nine equivalence renders. The checks cover the sequencer, voice allocation and
+stealing without a click, the ADSR, each engine's level and behaviour, pitch
+detection (a 98&nbsp;Hz tone is found at 98.00&nbsp;Hz; noise falls back to C3), the response of every
+filter type, the halfband (&minus;120.4&nbsp;dB at 40&nbsp;kHz), the oversampling measurement above and
+the routing modes. All pass.</p>
+<p><b>Cost.</b> We rendered four seconds with 1 to 16 held voices in poly mode, in 128-sample blocks,
+natively (clang -O2) and as WebAssembly in Node 26 (V8, the engine of Chrome's AudioWorklet), on an Apple
+M2 Pro (<a href="#fig-cpu">Figure&nbsp;7</a>). At 1x, 16 voices take 1.6% of one core in WebAssembly and 0.9% natively. Oversampling
+dominates: at 4x, 16 voices take 14.7% and 10.4%. <a href="#tab-engines">Table&nbsp;2</a> gives the cost of each Osc&nbsp;B engine;
+the harmonic engine, with up to 48 sines per voice, is the most expensive.</p>
+<figure  id="fig-cpu">
+  <img src="fig/cpu.svg" alt="CPU cost against voices">
+  
+<figcaption><b>Figure 7:</b> Share of one core used to render in real time, against held voices, for each oversampling
+  factor; Osc&nbsp;B off. Single thread, Apple M2 Pro.</figcaption></figure>
+<table  id="tab-engines">
+  <caption><b>Table 2:</b> Share of one core for 16 voices at 1x with Osc&nbsp;B at half level, by engine.</caption>
+  <thead><tr><th class="l">Osc B</th><th>Native</th><th>WASM</th></tr></thead>
+  <tbody>
+    <tr><td>off</td><td>0.9%</td><td>1.6%</td></tr>
+    <tr><td>wavetable</td><td>1.3%</td><td>2.3%</td></tr>
+    <tr><td>harmonic</td><td>4.2%</td><td>6.3%</td></tr>
+    <tr><td>granular</td><td>1.8%</td><td>3.4%</td></tr>
+    <tr><td>modal</td><td>1.6%</td><td>2.9%</td></tr>
+    <tr><td>sample</td><td>1.1%</td><td>1.6%</td></tr>
+  </tbody>
+</table>
+<p><b>Plug-in.</b> The VST3 and AU builds passed pluginval [Tracktion n.d.] at strictness 10 after phase 2,
+and the AU passes Apple's <code>auval</code> after phase 4.</p>
+<p><b>Learning layer.</b> The guided tour has 47 steps in four chapters ("The acid voice", "Shape and
+voices", "Five engines", "Two filters"); each step points at one control, asks for an action and waits until
+the live state shows it was done. The How it works page has 17 sections, each with a demo drawn from the
+core's formulas and played by the core. Both grow with each phase as part of its definition of done.</p>
+
+<h2>Limitations and Future Work</h2>
+<p>The face is wrong for a loud ladder (Section&nbsp;5). A truer mouth would need the core to measure its own
+response, or a describing-function model of the soft clip at the current level; either is future work.
+The cost figures come from one machine and from Node rather than from a browser's audio thread, which adds
+its own scheduling. pluginval has not been re-run since phase 2, and the plug-in has not been tried in a
+DAW, because none was available. A loaded sound is limited to one file of six seconds, mono, with an
+automatic root. Phases 5 to 9 (modulation, a generative sequencer, effects, visuals, presets) are planned
+but not built; the six parameters they own are shown but do nothing yet. Public distribution of the
+plug-in also needs a review of the JUCE licence terms.</p>
+
+<h2>Conclusion</h2>
+<p>A synthesizer core with no dependencies can serve a browser and a DAW from the same source if the shells
+stay thin, the interface talks to an engine contract rather than to a host, and a test renders both builds
+side by side. The same discipline applies to the teaching layer: when the interface draws the sound, the
+drawing should be measured against the sound, and in one case here it does not match.</p>
+
+<h2 class="nonum">Acknowledgments</h2>
+<p>The core's first DSP came from the author's earlier study, <code>sintese-cpp</code>. The art, the face and
+the sound are original. The paper's format follows Karl Sims's <i>Evolving Virtual Creatures</i>
+[Sims 1994].</p>
+
+<h2 class="nonum">References</h2>
+<ol class="refs">
+<li id="ref-bristowjohnson">Bristow-Johnson, R. n.d. <i>Audio EQ Cookbook</i>. W3C. www.w3.org/TR/audio-eq-cookbook/</li>
+<li id="ref-decheveigne2002">de Cheveigné, A., and H. Kawahara 2002. YIN, a fundamental frequency estimator for speech and music. <i>The Journal of the Acoustical Society of America</i> 111, 4, 1917–1930. https://doi.org/10.1121/1.1458024</li>
+<li id="ref-haas2017">Haas, A., A. Rossberg, D. L. Schuff, B. L. Titzer, M. Holman, D. Gohman, L. Wagner, A. Zakai, and J. Bastien 2017. Bringing the web up to speed with WebAssembly. In <i>Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation</i>, ACM, 185–200. https://doi.org/10.1145/3062341.3062363</li>
+<li id="ref-huovilainen2004">Huovilainen, A. 2004. Non-Linear Digital Implementation of the Moog Ladder Filter. In <i>Proceedings of the 7th International Conference on Digital Audio Effects (DAFx'04)</i>, 61–64. www.dafx.de/paper-archive/2004/P_061.PDF</li>
+<li id="ref-peterson1952">Peterson, G. E., and H. L. Barney 1952. Control Methods Used in a Study of the Vowels. <i>The Journal of the Acoustical Society of America</i> 24, 2, 175–184. https://doi.org/10.1121/1.1906875</li>
+<li id="ref-juce">Raw Material Software,  n.d. <i>JUCE 8</i>. juce.com/</li>
+<li id="ref-roads2001">Roads, C. 2001. <i>Microsound</i>. MIT Press.</li>
+<li id="ref-simper2013">Simper, A. 2013. <i>Linear Trapezoidal Integrated State Variable Filter With Low Noise Optimisation</i>. Cytomic. cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf</li>
+<li id="ref-sims1994">Sims, K. 1994. Evolving virtual creatures. In <i>Proceedings of the 21st Annual Conference on Computer Graphics and Interactive Techniques</i>, ACM, 15–22. https://doi.org/10.1145/192161.192167</li>
+<li id="ref-pluginval">Tracktion,  n.d. <i>pluginval: a cross-platform plugin validator</i>. github.com/Tracktion/pluginval</li>
+<li id="ref-valimaki2007">Välimäki, V., and A. Huovilainen 2007. Antialiasing Oscillators in Subtractive Synthesis. <i>IEEE Signal Processing Magazine</i> 24, 2, 116–125. https://doi.org/10.1109/msp.2007.323276</li>
+<li id="ref-webaudio">W3C,  n.d. <i>Web Audio API</i>. www.w3.org/TR/webaudio/</li>
+<li id="ref-zavalishin2018">Zavalishin, V. 2018. <i>The Art of VA Filter Design (rev. 2.1.0)</i>. Native Instruments.</li>
+</ol>
+
+<div class="repro">
+  <p><b>Reproducing this paper.</b> From <code>acid-engineer/</code>, with clang, Emscripten, Node and
+  Chrome, and <a href="https://github.com/saulofilho/paper-kit">paper-kit</a> beside the repository:
+  <code>make</code> builds and tests the core; <code>make paper-measure</code> measures the filters, the
+  aliasing and the cost (<code>tools/paper_measure.cpp</code>, <code>tools/paper_bench.mjs</code>,
+  <code>tools/paper_mouth.mjs</code>) and saves the test logs; <code>make paper</code> draws the figures
+  (<code>docs/paper/figures.py</code>, every number in <code>fig/numbers.json</code>), builds this page and
+  prints the PDF. Figure&nbsp;1 is captured from the site served on port 8891. Cost figures depend on the
+  machine.</p>
+</div>
+</div>
+</article>
+</body>
+</html>
