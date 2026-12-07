@@ -771,6 +771,21 @@ int main() {
         }
     }
 
+    {   // Phase 8: the frames the UI draws come straight from the engine's tables.
+        Engine o; o.init(sr);
+        bool ok = o.tableFrame(ae::kWtFileTable, 0) == nullptr;
+        double diff = 0;
+        for (int t = 0; t < ae::kWtTables; ++t) for (int f = 0; f < ae::kWtFrames; ++f) {
+            const float* w = o.tableFrame(t, f);
+            if (!w) { ok = false; continue; }
+            float pk = 0; for (int i = 0; i < ae::kWtSize; ++i) { if (!std::isfinite(w[i])) ok = false; pk = std::max(pk, std::fabs(w[i])); }
+            if (pk < .05f || pk > 2.f) ok = false;
+        }
+        const float* a = o.tableFrame(0, 0); const float* b = o.tableFrame(0, ae::kWtFrames - 1);
+        for (int i = 0; i < ae::kWtSize; ++i) diff = std::max(diff, double(std::fabs(a[i] - b[i])));
+        CHECK(ok && diff > .1 && o.tableFrame(0, 99) == b, "table frames for the UI: every built-in frame finite, first and last differ by %.2f, no file -> none", diff);
+    }
+
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
     return failures ? 1 : 0;

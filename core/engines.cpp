@@ -179,6 +179,13 @@ int wtLevelFor(float hz, float sr) {
     return level;
 }
 
+const float* wtFrame(int table, int frame, const Sound* sound) {
+    if (frame < 0) frame = 0;
+    if (frame >= kWtFrames) frame = kWtFrames - 1;
+    if (table == kWtFileTable) return sound ? sound->wt[frame][0] : nullptr;
+    return gWt[table >= 0 && table < kWtTables ? table : 0][frame][0];
+}
+
 float wtSample(int table, int frame, int level, int i) { return gWt[table][frame][level][i & (kWtSize - 1)]; }
 
 float wtRead(const WtFrames& w, float frame, int level, float phase) {

@@ -303,6 +303,18 @@
       <div class="card demo" data-demo="reverb"></div>
     </div>
   </section>
+
+  <section class="hsec" id="spectrum" aria-labelledby="h-spectrum">
+    <div class="sechead"><span class="no">23</span><h2 id="h-spectrum">Seeing frequencies: the FFT</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>The scope shows the wave in time. The <b>spectrum</b> shows the same sound as a list of frequencies: a saw at 110 Hz is a row of peaks at 110, 220, 330 Hz and up, each one quieter than the last. The <b>FFT</b> (fast Fourier transform) gets that list from a block of samples.</p>
+        <p>A block has hard edges, and the cut smears every peak across its neighbours (<b>leakage</b>). A <b>window</b> fades the block in and out first: the peaks get a little wider, but the floor between them drops by tens of dB. A bigger block splits the frequencies finer (each bin is rate ÷ size wide) but reacts more slowly.</p>
+        <p class="mono small">On the play page: 1024 points from the engine's last block, Hann window, log axis 30 Hz–16 kHz, 90 dB tall.</p>
+      </div>
+      <div class="card demo" data-demo="spectrum"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

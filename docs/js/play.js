@@ -63,15 +63,21 @@ function ringD(n0, n1){
 const MOD_KNOB = {cutoff:["filter.cutoff", (v,m)=>v*2**(3*m)], res:["filter.res", (v,m)=>v+12*m], cutoff2:["filter2.cutoff", (v,m)=>v*2**(3*m)],
   morph:["oscb.morph", (v,m)=>v+.5*m], pitch:["osc.tune", (v,m)=>v+12*m], amp:["amp.volume", (v,m)=>v*m]};
 let curStep = 0;  // the sequencer's step now, for the matrix source "step"
+// Phase 8: each modulation source has its colour, on its chip and on the rings it draws.
+const SRC_COL = {lfo1:C.pink, lfo2:C.sky, lfo3:C.green, env:C.orange, macro1:C.yellow, macro2:C.yellow, macro3:C.yellow, macro4:C.yellow, step:C.violet};
+let morphNow = null;  // Osc B morph with modulation, for the 3D table view
 function drawRings(){
   // Mirrors Engine::stepLfos and Voice::updateFilter: offsets per destination, and a gain for amp.
-  const v = state.v, sum = {}, add = (d, m) => { sum[d] = (sum[d] ?? 0) + m; };
-  const amp = (u, a) => { sum.amp = (sum.amp ?? 1) * (a > 0 ? 1 - a*(1-u) : 1 + a*u); };
+  // The ring takes the colour of the source that moves its knob the most.
+  const v = state.v, sum = {}, dom = {};
+  const mark = (d, mag, src) => { if (!dom[d] || mag > dom[d].mag) dom[d] = {mag, src}; };
+  const add = (d, m, src) => { sum[d] = (sum[d] ?? 0) + m; mark(d, Math.abs(m), src); };
+  const amp = (u, a, src) => { const g = a > 0 ? 1 - a*(1-u) : 1 + a*u; sum.amp = (sum.amp ?? 1) * g; mark("amp", Math.abs(1-g), src); };
   const lfo = k => engine.modNow?.(k===3 ? 3 : k-1) ?? 0, env = engine.modNow?.(2) ?? 0;
   for (const [k, pre] of [[1,"mod"],[2,"mod2"]]){
     const d = v[pre+".depth"]; if (!(d > 0)) continue;
     const x = lfo(k), dest = v[pre+".dest"];
-    if (dest==="amp") amp(.5+.5*x, d); else add(dest, x*d);
+    if (dest==="amp") amp(.5+.5*x, d, "lfo"+k); else add(dest, x*d, "lfo"+k);
   }
   const envTo = {}; envTo[v["menv.dest"]] = +v["menv.amount"] || 0;
   for (const i of MX){
@@ -80,17 +86,19 @@ function drawRings(){
     if (src==="env"){ envTo[dest] = (envTo[dest] ?? 0) + a; continue; }
     const uni = src.startsWith("macro") || src==="step";
     const u = src==="step" ? +(state.pattern[curStep]?.m ?? 0) : uni ? +v["macro."+src.slice(5)] : .5+.5*lfo(+src.slice(3)), x = uni ? u : 2*u-1;
-    if (dest==="amp") amp(u, a); else add(dest, a*x);
+    if (dest==="amp") amp(u, a, src); else add(dest, a*x, src);
   }
   for (const [dest, a] of Object.entries(envTo)){
     if (!a) continue;
-    if (dest==="amp") sum.amp = (sum.amp ?? 1) * Math.max(0, 1 + a*env - Math.max(0, a)); else add(dest, a*env);
+    if (dest==="amp"){ const g = Math.max(0, 1 + a*env - Math.max(0, a)); sum.amp = (sum.amp ?? 1) * g; mark("amp", Math.abs(1-g), "env"); }
+    else add(dest, a*env, "env");
   }
+  morphNow = "morph" in sum ? Math.min(1, Math.max(0, v["oscb.morph"] + .5*sum.morph)) : v["oscb.morph"];
   for (const [dest, [id, apply]] of Object.entries(MOD_KNOB)){
     const view = views.get(id); if (!view?.ring) continue;
     const p = P.get(id), base = v[id];
     if (!(dest in sum)){ view.ring(0, 0); continue; }
-    view.ring(toNorm(p, base), toNorm(p, apply(base, sum[dest])));
+    view.ring(toNorm(p, base), toNorm(p, apply(base, sum[dest])), SRC_COL[dom[dest]?.src] || C.pink);
   }
 }
 function knob(p, i){
@@ -109,7 +117,7 @@ function knob(p, i){
   if (live) el.tabIndex = 0; else { el.setAttribute("aria-disabled","true"); el.title = `Arrives in phase ${p.phase}`; }
   const val=el.querySelector(".val"), ptr=el.querySelector(".ptr"), out=el.querySelector("output");
   const modr = el.querySelector(".modr");
-  views.set(p.id, {ring(n0, n1){ modr.setAttribute("d", ringD(n0, n1)); }, update(v){
+  views.set(p.id, {ring(n0, n1, col){ modr.setAttribute("d", ringD(n0, n1)); if (col) modr.setAttribute("stroke", col); }, update(v){
     const n = clamp01(toNorm(p,v));
     val.setAttribute("d", arcD(n)); ptr.setAttribute("transform", `rotate(${f1(-135+270*n)} 50 52)`);
     out.textContent = fmt(p,v); el.setAttribute("aria-valuenow", v); el.setAttribute("aria-valuetext", fmt(p,v));
@@ -224,6 +232,73 @@ const soundEngines = ["wavetable", "granular", "sample"];
 const soundUI = v => { slot.hidden = !soundEngines.includes(v); };
 showSound();
 
+/* ---------- phase 8: the wavetable in 3D ---------- */
+// The eight frames of the table, stacked back to front, and the one Morph plays
+// now (with modulation) drawn between them in pink.
+const wtCv = document.createElement("canvas");
+wtCv.className = "wt3d"; wtCv.width = 600; wtCv.height = 260; wtCv.setAttribute("aria-hidden", "true");
+document.querySelector('section[aria-label="Osc B"] .mb').appendChild(wtCv);
+let wtData = null, wtKey = "";
+async function loadTable(){
+  const t = P.get("oscb.table").choices.indexOf(state.v["oscb.table"]), key = t + "|" + (sound.info ? sound.name : "");
+  if (key === wtKey) return;
+  wtKey = key;
+  wtData = (await engine.tableFrames?.(t)) || null;
+  if (!wtData) setTimeout(() => { if (wtKey === key) wtKey = ""; }, 1000);  // no audio yet (or no sound): ask again later
+}
+function drawTable(){
+  const show = state.v["oscb.engine"] === "wavetable" && !!engine.tableFrames;
+  wtCv.hidden = !show;
+  if (!show) return;
+  loadTable();
+  const g = wtCv.getContext("2d"), W = wtCv.width, H = wtCv.height;
+  g.fillStyle = C.ink; g.fillRect(0, 0, W, H);
+  if (!wtData){ g.fillStyle = C.paper; g.font = "bold 20px monospace"; g.fillText(state.v["oscb.table"]==="file" ? "LOAD A SOUND FOR THE FILE TABLE" : "…", 20, H/2); return; }
+  const ox = 34, oy = -20, x0 = 30, w = W - 60 - 7*ox, base = H - 40, amp = 46;
+  const at = (f, i, y) => [x0 + f*ox + i/127*w, base + f*oy - y*amp];
+  const line = (pts, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([x,y],i)=> i ? g.lineTo(x,y) : g.moveTo(x,y)); g.stroke(); };
+  const pos = (morphNow ?? state.v["oscb.morph"]) * 7;
+  for (let f = 7; f >= 0; f--){
+    const pts = []; for (let i = 0; i < 128; i++) pts.push(at(f, i, wtData[f*128+i]));
+    g.fillStyle = C.ink; g.beginPath(); pts.forEach(([x,y],i)=> i ? g.lineTo(x,y) : g.moveTo(x,y)); g.lineTo(...at(f,127,-1.2)); g.lineTo(...at(f,0,-1.2)); g.fill();
+    line(pts, f % 2 ? C.sky : C.yellow, 2);
+    if (pos > f && pos < f+1 || (f===7 && pos>=7) ){
+      const f0 = Math.min(6, Math.floor(pos)), t = pos - f0, mid = [];
+      for (let i = 0; i < 128; i++){ const y = wtData[f0*128+i]*(1-t) + wtData[(f0+1)*128+i]*t; const [xa,ya] = at(f0 + t, i, y); mid.push([xa, ya]); }
+      line(mid, C.pink, 5);
+    }
+  }
+}
+
+/* ---------- phase 8: spectrum, from the core's output ---------- */
+// A 1024-point FFT of the scope's samples (Hann window), on a log frequency axis.
+function fft(re, im){
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++){ let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j){ [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1){
+    const a = -2*Math.PI/len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len){ let cr = 1, ci = 0;
+      for (let k = 0; k < len/2; k++){ const p = i+k, q = p+len/2, tr = re[q]*cr - im[q]*ci, ti = re[q]*ci + im[q]*cr;
+        re[q] = re[p]-tr; im[q] = im[p]-ti; re[p] += tr; im[p] += ti; const nr = cr*wr - ci*wi; ci = cr*wi + ci*wr; cr = nr; } }
+  }
+}
+const SPN = 1024, spRe = new Float32Array(SPN), spIm = new Float32Array(SPN), HANN = Float32Array.from({length:SPN}, (_,i)=>.5-.5*Math.cos(2*Math.PI*i/(SPN-1)));
+let viewMode = "scope";
+function drawSpectrum(g, W, H, samples, rate){
+  for (let i = 0; i < SPN; i++){ spRe[i] = samples[i]*HANN[i]; spIm[i] = 0; }
+  fft(spRe, spIm);
+  const fx = f => W*Math.log(f/30)/Math.log(16000/30), dbY = db => H*(1 - (db+90)/90);
+  g.fillStyle = C.yellow; g.beginPath(); g.moveTo(0, H);
+  for (let k = 1; k < SPN/2; k++){
+    const f = k*rate/SPN; if (f < 30) continue; if (f > 16000) break;
+    const db = 20*Math.log10(Math.hypot(spRe[k], spIm[k])/(SPN/4) + 1e-9);
+    g.lineTo(fx(f), Math.min(H, dbY(db)));
+  }
+  g.lineTo(W, H); g.fill();
+  g.fillStyle = C.paper; g.font = "bold 18px monospace";
+  for (const [f, lab] of [[100,"100"],[1000,"1k"],[10000,"10k"]]){ g.fillRect(fx(f), H-10, 2, 10); g.fillText(lab, fx(f)+4, H-4); }
+}
+
 /* ---------- phase 5c: the modulation matrix ---------- */
 // Eight routes (mx.N.src / dest / amount). Drag a source chip onto a knob it can
 // move, or press the chip and then the knob (keyboard and touch). Sources: three
@@ -236,7 +311,7 @@ const MX = [1,2,3,4,5,6,7,8];
 const mxEl = document.createElement("div");
 mxEl.className = "mx"; mxEl.dataset.param = "mx";
 mxEl.innerHTML = `<p class="kl">Routes</p><p class="mono small mxhint">Drag a source onto a knob with a dot, or press a source, then the knob.</p>
-  <div class="chips">${Object.entries(SRC_NAME).map(([s,n])=>`<button type="button" class="chip" draggable="true" data-src="${s}" aria-pressed="false">${n}</button>`).join("")}</div>
+  <div class="chips">${Object.entries(SRC_NAME).map(([s,n])=>`<button type="button" class="chip" draggable="true" data-src="${s}" aria-pressed="false" style="--c:${SRC_COL[s]}">${n}</button>`).join("")}</div>
   <ol class="routes" aria-label="Modulation routes"></ol>`;
 document.querySelector('section[aria-label="Mod"] .mb').appendChild(mxEl);
 const routesEl = mxEl.querySelector(".routes");
@@ -513,6 +588,12 @@ status(restored && !inPlugin ? "Restored your last session. Press Play or use th
 
 /* ---------- frame loop: face, steps, scope, patterns ---------- */
 const cv=$("#scope"), g2=cv.getContext("2d"), buf=new Float32Array(2048), readout=$("#readout");
+// Phase 8: the Amp module's screen shows the wave or its spectrum.
+const viewSeg = document.createElement("div");
+viewSeg.className = "seg viewseg"; viewSeg.setAttribute("role","group"); viewSeg.setAttribute("aria-label","Screen");
+viewSeg.innerHTML = `<div>${["scope","spectrum"].map(m=>`<button type="button" data-view="${m}" aria-pressed="${m===viewMode}">${m}</button>`).join("")}</div>`;
+cv.before(viewSeg);
+viewSeg.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { viewMode = b.dataset.view; viewSeg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", String(x===b))); }));
 let last=performance.now(), beats=0;
 function frame(t){
   const dt=Math.min(.1,(t-last)/1000); last=t;
@@ -533,11 +614,16 @@ function frame(t){
   const W=cv.width, H=cv.height;
   g2.fillStyle=C.ink; g2.fillRect(0,0,W,H);
   g2.strokeStyle=C.yellow; g2.lineWidth=4; g2.beginPath();
-  if (engine.scope(buf)){
-    let s=0; for (let i=1;i<1024;i++){ if (buf[i-1]<0 && buf[i]>=0){ s=i; break; } }
-    for (let i=0;i<1000;i++){ const x=i/999*W, y=H/2-buf[s+i]*H*.9; i?g2.lineTo(x,y):g2.moveTo(x,y); }
-  } else { g2.moveTo(0,H/2); g2.lineTo(W,H/2); }
-  g2.stroke();
+  const have = engine.scope(buf);
+  if (have && viewMode === "spectrum") drawSpectrum(g2, W, H, buf, engine.ctx?.sampleRate || 48000);
+  else {
+    if (have){
+      let s=0; for (let i=1;i<1024;i++){ if (buf[i-1]<0 && buf[i]>=0){ s=i; break; } }
+      for (let i=0;i<1000;i++){ const x=i/999*W, y=H/2-buf[s+i]*H*.9; i?g2.lineTo(x,y):g2.moveTo(x,y); }
+    } else { g2.moveTo(0,H/2); g2.lineTo(W,H/2); }
+    g2.stroke();
+  }
+  drawTable();
   drawRings();
   stepAnims(beats);
   requestAnimationFrame(frame);

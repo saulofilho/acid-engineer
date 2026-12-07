@@ -36,7 +36,9 @@ public:
     // ---- message thread, called by the editor ----
     void handleUiMessage(const juce::var& message);
     juce::var stateForUi() const;        // {name, params:{id:value}, pattern:[...], playing}
-    juce::var telemetryForUi();          // {fc, fc2, steps:[{i,acc}], scope:[...], params:{changed}}
+    juce::var telemetryForUi();
+    juce::var tableForUi(int table);       // phase 8: {t, data:[8 x 128]} or data null
+    int editorW = 1100, editorH = 820;     // phase 8: the window's size, kept with the state          // {fc, fc2, steps:[{i,acc}], scope:[...], params:{changed}}
     juce::var loadSoundFromUi(const juce::var& message);  // {name, data: base64 16-bit PCM} -> the analysis
     void freeOldSounds();
 

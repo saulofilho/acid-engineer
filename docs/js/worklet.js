@@ -32,6 +32,17 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
     const x = this.x;
     switch (m.type){
       case "param": x.ae_set_param(m.i, m.v); break;
+      case "table": {  // phase 8: the 8 frames of a table, 128 points each, for the 3D view
+        const out = new Float32Array(8*128);
+        let ok = !!x.ae_table_frame;
+        for (let f = 0; f < 8 && ok; f++){
+          const p = x.ae_table_frame(m.t, f); if (!p){ ok = false; break; }
+          const fr = new Float32Array(x.memory.buffer, p, 1024);
+          for (let i = 0; i < 128; i++) out[f*128+i] = fr[i*8];
+        }
+        this.port.postMessage({type:"table", t:m.t, data: ok ? out : null});
+        break;
+      }
       case "step": x.ae_set_step(m.i, m.n, m.g, m.a, m.s); x.ae_set_step_x?.(m.i, m.p ?? 100, m.r ?? 1, m.m ?? 0); break;
       case "note": m.on ? x.ae_note_on(m.m) : x.ae_note_off(m.m); this.active = true; break;
       case "play": x.ae_play(); this.active = true; break;

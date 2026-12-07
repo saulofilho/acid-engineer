@@ -244,3 +244,8 @@ body.mxarmed .knob.mxdest{outline:3px dashed #F71B9C;outline-offset:2px;cursor:c
 .steps .note.maybe{border-style:dashed}
 .steps .note.sel{outline:3px solid #F71B9C;outline-offset:1px}
 .steps .note{box-shadow:inset 0 calc(-6px * var(--m, 0)) 0 #F71B9C}
+
+/* phase 8: wavetable view, screen toggle, source colours */
+.wt3d{flex-basis:100%;width:100%;height:auto;border:var(--b3) solid var(--line);background:#0C0F0A}
+.viewseg{flex-basis:100%;align-items:flex-start}
+.mx .chip{box-shadow:inset 0 -6px 0 var(--c)}

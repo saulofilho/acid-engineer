@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 7;
+constexpr int kCurrentPhase = 8;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -241,6 +241,22 @@ juce::var AcidProcessor::stateForUi() const {
     return juce::var(root);
 }
 
+juce::var AcidProcessor::tableForUi(int table) {
+    // Built-in tables never change after start-up; the file table belongs to the live sound,
+    // which stays alive while it is in sounds_ (freed here, on the message thread, only).
+    auto* root = new juce::DynamicObject();
+    root->setProperty("t", table);
+    const ae::Sound* snd = liveSound_.load();
+    juce::Array<juce::var> data;
+    for (int f = 0; f < ae::kWtFrames; ++f) {
+        const float* fr = ae::wtFrame(table, f, snd);
+        if (!fr) { data.clear(); break; }
+        for (int i = 0; i < 128; ++i) data.add(fr[i * 8]);
+    }
+    root->setProperty("data", data.isEmpty() ? juce::var() : juce::var(data));
+    return juce::var(root);
+}
+
 juce::var AcidProcessor::telemetryForUi() {
     auto* root = new juce::DynamicObject();
     root->setProperty("fc", cutoff_.load());
@@ -300,6 +316,8 @@ void AcidProcessor::getStateInformation(juce::MemoryBlock& dest) {
     state.removeChild(state.getChildWithName("PATTERN"), nullptr);
     state.appendChild(pattern, nullptr);
     state.setProperty("presetName", presetName_, nullptr);
+    state.setProperty("editorW", editorW, nullptr);
+    state.setProperty("editorH", editorH, nullptr);
     state.removeChild(state.getChildWithName("SOUND"), nullptr);
     {
         const juce::ScopedLock sl(soundLock_);
@@ -328,6 +346,8 @@ void AcidProcessor::setStateInformation(const void* data, int size) {
         pattern_[size_t(i)] = s;
     }
     presetName_ = state.getProperty("presetName", "Untitled").toString();
+    editorW = juce::jlimit(640, 2560, int(state.getProperty("editorW", 1100)));
+    editorH = juce::jlimit(480, 1800, int(state.getProperty("editorH", 820)));
     state.removeChild(pattern, nullptr);
     const auto snd = state.getChildWithName("SOUND");
     installSound(snd["name"].toString(), snd["data"].toString());  // none in the state clears it

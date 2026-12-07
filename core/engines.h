@@ -69,6 +69,10 @@ struct Sound {
 };
 
 void buildSources();  // makes the tables and the granular source (once)
+struct Sound;
+// Phase 8: one frame of a table at full bandwidth (kWtSize samples), for drawing.
+// table 0..3 built-in, kWtFileTable the loaded sound's (nullptr when there is none).
+const float* wtFrame(int table, int frame, const Sound* sound);
 // Analyse s.data[0..len): normalise, detect the pitch, cut and band-limit the
 // "file" wavetable. Not for the audio thread (about 90 FFTs of 1024 points).
 void buildSound(Sound& s, int len);

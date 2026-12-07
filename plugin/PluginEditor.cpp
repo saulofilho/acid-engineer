@@ -26,6 +26,7 @@ juce::WebBrowserComponent::Options AcidEditor::makeOptions() {
             const auto type = message["type"].toString();
             if (type == "hello") sendState();
             else if (type == "sound") web_.emitEventIfBrowserIsVisible("soundInfo", proc_.loadSoundFromUi(message));
+            else if (type == "table") web_.emitEventIfBrowserIsVisible("table", proc_.tableForUi(int(message["t"])));
             else proc_.handleUiMessage(message);
         });
 }
@@ -36,13 +37,16 @@ AcidEditor::AcidEditor(AcidProcessor& p)
     web_.goToURL(juce::WebBrowserComponent::getResourceProviderRoot() + "play/index.html");
     setResizable(true, true);
     setResizeLimits(640, 480, 2560, 1800);
-    setSize(1100, 820);
+    setSize(p.editorW, p.editorH);
     startTimerHz(30);
 }
 
 AcidEditor::~AcidEditor() { stopTimer(); }
 
-void AcidEditor::resized() { web_.setBounds(getLocalBounds()); }
+void AcidEditor::resized() {
+    web_.setBounds(getLocalBounds());
+    proc_.editorW = getWidth(); proc_.editorH = getHeight();  // phase 8: reopen at this size
+}
 
 void AcidEditor::sendState() { web_.emitEventIfBrowserIsVisible("state", proc_.stateForUi()); }
 

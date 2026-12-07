@@ -137,6 +137,7 @@ public:
     // Telemetry for the UI.
     float cutoffNow() const { return v_[lastVoice_].cutoffNow(); }
     float cutoff2Now() const { return v_[lastVoice_].cutoff2Now(); }
+    const float* tableFrame(int table, int frame) const { return wtFrame(table, frame, g_.ob.sound); }  // phase 8: for drawing
     int activeVoices() const;
     uint32_t stepCount() const { return stepCount_; }  // grows by one per sequencer step
     int lastStep() const { return lastStep_; }

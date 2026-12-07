@@ -26,8 +26,13 @@ export class PluginEngine {
     });
     this.backend.addEventListener("state", s => this.onHostState?.(this._stateFromHost(s)));
     this.backend.addEventListener("soundInfo", info => { this.soundInfo = info; this.onSoundInfo?.(info); });
+    this.backend.addEventListener("table", m => { const r = this.tableWait?.[m.t]; if (r){ delete this.tableWait[m.t]; r(m.data ? Float32Array.from(m.data) : null); } });
   }
   _send(m){ this.backend.emitEvent("ae", m); }
+  tableFrames(t){  // phase 8: as in engine-wasm.js
+    this.tableWait ||= {};
+    return new Promise(ok => { this.tableWait[t] = ok; this._send({type:"table", t}); setTimeout(() => { if (this.tableWait[t] === ok){ delete this.tableWait[t]; ok(null); } }, 1000); });
+  }
   _fromHost(id, v){ const p = this.byId.get(id); return p?.type==="choice" ? p.choices[Math.round(v)] ?? p.default : v; }
   _stateFromHost(s){
     const params = {};

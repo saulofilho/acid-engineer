@@ -14,6 +14,7 @@
 //   poll()                 sequencer events that are now audible: [{i, acc}]
 //   cutoffNow()            current filter cutoff in Hz (for the face)
 //   cutoff2Now()           Filter 2's cutoff (phase 4; optional)
+//   tableFrames(t)         a Promise of a table's 8 frames x 128 points, or null (phase 8; optional)
 //   modNow(i)              LFO 1, LFO 2 (-1..1), the mod envelope (0..1) of the last voice, LFO 3 (phase 5; optional)
 //   scope(Float32Array)    fills the buffer with recent output; false if silent
 //

@@ -744,6 +744,43 @@ demo("reverb", {
   },
 });
 
+/* ---------- phase 8: the spectrum view (docs/js/play.js, fft) ---------- */
+function fftMag(x){
+  // In-place radix-2 FFT of a real block; returns |X[k]| for k < N/2, the same maths as the play page.
+  const N = x.length, re = Float64Array.from(x), im = new Float64Array(N);
+  for (let i = 1, j = 0; i < N; i++){ let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j){ [re[i], re[j]] = [re[j], re[i]]; } }
+  for (let len = 2; len <= N; len <<= 1){
+    const a = -2*Math.PI/len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < N; i += len){ let cr = 1, ci = 0;
+      for (let k = 0; k < len/2; k++){
+        const p = i+k, q = p+len/2, tr = re[q]*cr - im[q]*ci, ti = re[q]*ci + im[q]*cr;
+        re[q] = re[p]-tr; im[q] = im[p]-ti; re[p] += tr; im[p] += ti;
+        const n = cr*wr - ci*wi; ci = cr*wi + ci*wr; cr = n;
+      } } }
+  return Array.from({length:N/2}, (_, k) => Math.hypot(re[k], im[k]));
+}
+demo("spectrum", {
+  tour: "spectrum",
+  controls: [{id:"w", label:"Window", choices:["none","hann"], value:"hann"},
+             {id:"n", label:"Size", choices:["256","1024","4096"], value:"4096"}],
+  params: () => ({"filter.cutoff":16000, "filter.res":0, "filter.env":0, "oscb.level":0, "amp.release":.05}),
+  listen: note(.9),
+  draw: s => {
+    // A band-limited saw at 110 Hz (note 45), cut into one block, windowed or not, then the FFT.
+    const N = +s.n, sr = 48000, f0 = 110, x = new Float64Array(N);
+    for (let i = 0; i < N; i++){
+      let v = 0; for (let h = 1; h*f0 < 16000; h++) v += Math.sin(2*Math.PI*h*f0*i/sr)/h;
+      x[i] = v * (s.w === "hann" ? .5 - .5*Math.cos(2*Math.PI*i/(N-1)) : 1);
+    }
+    const mag = fftMag(x), peak = Math.max(...mag), x0 = 10, x1 = 410, y0 = 14, y1 = 180;
+    const ydb = m => y0 + (y1-y0)*Math.min(1, -20*Math.log10(Math.max(1e-9, m/peak))/90);
+    const pts = []; for (let k = 1; k < N/2; k++){ const f = k*sr/N; if (f >= 30 && f <= 16000) pts.push([logX(f, x0, x1), ydb(mag[k])]); }
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${path(pts, C.pink, 2)}${freqAxis(y1, x0, x1)}
+      <text x="${x0}" y="${y0-4+220-14}" class="ax">${N} POINTS · BIN ${(sr/N).toFixed(1)} HZ · ${s.w === "hann" ? "HANN WINDOW" : "NO WINDOW: LEAKAGE"} · 90 DB</text>`,
+      H, `Spectrum of a 110 Hz saw, ${N}-point FFT, window ${s.w}`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

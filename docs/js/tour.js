@@ -235,7 +235,20 @@ export const CHAPTERS = [{
       text:"The delay repeats the line at a note value of the tempo, bouncing between left and right. Feedback sets how many repeats; Tone darkens each one.",
       task:"Set the send to delay with Feedback above 0.5.", done:a=>a.get("send.type")==="delay" && a.get("send.b")>.5 },
     { id:"fx-end", at:"#rack", title:"That is phase 7",
-      text:"Two inserts and a send. For the dry acid line: both inserts off and Send at 0. Next phase: visuals." },
+      text:"Two inserts and a send. For the dry acid line: both inserts off and Send at 0. Next chapter: seeing the sound." },
+  ]}, {
+  id:"visuals", title:"Seeing the sound", steps: [
+    { id:"wt3d", at:P("oscb.table"), title:"The table in 3D",
+      text:"Under Osc B, the wavetable is drawn as a stack of its frames, one behind the other. The pink line is the frame you hear now: Morph moves it through the stack, and the sound changes with the shape.",
+      task:"Turn Osc B Level above 0.5 and move Morph past 0.8.", done:a=>a.get("oscb.engine")==="wavetable" && a.get("oscb.level")>.5 && a.get("oscb.morph")>.8 },
+    { id:"spectrum", at:".viewseg", title:"The spectrum",
+      text:"The screen can show the wave in time (scope) or its frequencies (spectrum). Each peak is one harmonic. Close the filter and watch the right side of the picture fall away.",
+      task:"Switch the screen to spectrum and press Play.", done:a=>a.playing() && document.querySelector('.viewseg [data-view="spectrum"]')?.getAttribute("aria-pressed")==="true" },
+    { id:"colours", at:P("mod.depth"), title:"Colours for sources",
+      text:"Every modulation source has a colour: LFO 1 pink, LFO 2 sky, LFO 3 green, the mod envelope orange, macros yellow, the step value violet. The ring around a moving knob takes the colour of whatever moves it most.",
+      task:"Turn LFO 1 Depth above 0.3.", done:a=>a.get("mod.depth")>.3 },
+    { id:"vis-end", at:"#rack", title:"That is phase 8",
+      text:"A table you can see, a spectrum, and colours that tell you who moves what. In the plugin the window can now be resized from its corner, and it keeps its size. Next phase: presets and sharing." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

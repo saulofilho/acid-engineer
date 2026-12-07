@@ -29,6 +29,7 @@ export class WasmEngine {
       const m = e.data;
       if (m.type === "tele"){ this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices; this.scopeBuf = m.scope; this.events.push(...m.steps); }
       else if (m.type === "soundInfo" && m.id === this.soundId) this.onSoundInfo?.(m.info);
+      else if (m.type === "table"){ const r = this.tableWait?.[m.t]; if (r){ delete this.tableWait[m.t]; r(m.data); } }
     };
     this.node.port.postMessage({type:"init", bytes}, [bytes]);
     this.table.forEach(p => this._sendParam(p.id));
@@ -38,6 +39,12 @@ export class WasmEngine {
     if (ctx.state !== "running") await ctx.resume();
   }
   _post(m){ this.node?.port.postMessage(m); }
+  /** Phase 8: a table's 8 frames x 128 points (Float32Array), or null (no core yet, or no sound for "file"). */
+  tableFrames(t){
+    if (!this.node) return Promise.resolve(null);
+    this.tableWait ||= {};
+    return new Promise(ok => { this.tableWait[t] = ok; this._post({type:"table", t}); setTimeout(() => { if (this.tableWait[t] === ok){ delete this.tableWait[t]; ok(null); } }, 1000); });
+  }
   _sendParam(id){
     const p = this.table[this.index.get(id)], v = this.v[id];
     this._post({type:"param", i:this.index.get(id), v: p.type==="choice" ? p.choices.indexOf(v) : v});
