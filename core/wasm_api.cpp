@@ -33,8 +33,9 @@ float* ae_buffer_r() { return g_bufferR; }
 void ae_process(int n) { g_engine.process(g_buffer, g_bufferR, n > 1024 ? 1024 : n); }
 float ae_cutoff() { return g_engine.cutoffNow(); }
 float ae_cutoff2() { return g_engine.cutoff2Now(); }
-float ae_mod(int i) { return g_engine.modNow(i); }
-const float* ae_table_frame(int table, int frame) { return g_engine.tableFrame(table, frame); }  // phase 8: 1024 samples, or 0  // phase 5b: LFO 1, LFO 2, mod envelope
+float ae_mod(int i) { return g_engine.modNow(i); }  // phase 5b: LFO 1, LFO 2, mod envelope, LFO 3
+const float* ae_table_frame(int table, int frame) { return g_engine.tableFrame(table, frame); }  // phase 8: 1024 samples, or 0
+void ae_note_expr(int midi, int kind, float value) { g_engine.noteExpression(midi, kind, value); }  // phase 9: MPE
 unsigned ae_step_count() { return g_engine.stepCount(); }
 int ae_last_step() { return g_engine.lastStep(); }
 int ae_last_accent() { return g_engine.lastAccent() ? 1 : 0; }

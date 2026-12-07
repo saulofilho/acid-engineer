@@ -781,6 +781,42 @@ demo("spectrum", {
   },
 });
 
+/* ---------- phase 9: expression per note (MPE) ---------- */
+demo("mpe", {
+  tour: "mpe",
+  controls: [{id:"md", label:"MIDI", choices:["normal","mpe"], value:"mpe"},
+             {id:"b", label:"Bend", min:-12, max:12, step:1, value:7, fmt:v=>(v>0?"+":"")+v+" st"}],
+  params: () => ({"voice.mode":"poly", "filter.cutoff":1400, "filter.res":4, "filter.env":0, "amp.attack":.02, "amp.release":.3}),
+  listen: async s => {
+    // A held A-major chord; after half a second the top note (E) bends, alone in MPE, with the others in normal mode.
+    const notes = [45, 49, 52];
+    for (const m of notes) await engine.noteOn(m);
+    chordT.push(setTimeout(() => {
+      for (const m of (s.md === "mpe" ? [52] : notes)) engine.expression?.(m, 0, s.md === "mpe" ? +s.b : Math.max(-2, Math.min(2, +s.b)));
+    }, 500));
+    chordT.push(setTimeout(() => notes.forEach(m => engine.noteOff(m)), 1800));
+    return 2.3;
+  },
+  draw: s => {
+    // Pitch of the three notes over two seconds; the bend starts at 0.5 s and glides over 0.3 s.
+    const mpe = s.md === "mpe", amt = mpe ? +s.b : Math.max(-2, Math.min(2, +s.b));
+    const x0 = 40, x1 = 410, y0 = 14, y1 = 180, T = 2;
+    const lo = Math.min(45, mpe ? 52 + amt : 45 + amt) - 2, hi = Math.max(52, 52 + amt) + 2;
+    const xs = t => x0 + (x1-x0)*t/T, ys = m => y1 - (y1-y0)*(m-lo)/(hi-lo);
+    const cols = [C.violet, C.sky, C.pink];
+    let lines = "";
+    [45, 49, 52].forEach((m, i) => {
+      const bends = mpe ? i === 2 : true, pts = [];
+      for (let k = 0; k <= 80; k++){ const t = T*k/80, g = Math.min(1, Math.max(0, (t-.5)/.3)); pts.push([xs(t), ys(m + (bends ? amt*g : 0))]); }
+      lines += path(pts, cols[i], 4) + `<text x="4" y="${f1(ys(m)+4)}" class="ax">${["A","C#","E"][i]}</text>`;
+    });
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${lines}
+      <line x1="${xs(.5)}" y1="${y0}" x2="${xs(.5)}" y2="${y1}" stroke="${C.ink}" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="${x0}" y="200" class="ax">${mpe ? "MPE: ONLY THE E BENDS, " + (amt>0?"+":"") + amt + " ST" : "NORMAL: ONE WHEEL BENDS ALL, ±2 ST (" + (amt>0?"+":"") + amt + ")"}</text>`,
+      H, mpe ? `Three notes; only the top one bends by ${amt} semitones` : `Three notes all bending by ${amt} semitones`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

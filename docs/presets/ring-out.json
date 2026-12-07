@@ -1,0 +1,125 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Ring Out",
+ "tags": [
+  "fx",
+  "modal",
+  "reverb"
+ ],
+ "about": "Modal strikes in a huge room.",
+ "params": {
+  "osc.level": 0,
+  "oscb.engine": "modal",
+  "oscb.level": 0.9,
+  "oscb.morph": 0.8,
+  "oscb.shape": 1,
+  "filter.cutoff": 3000,
+  "filter.env": 0,
+  "filter.res": 0,
+  "amp.sustain": 0,
+  "amp.decay": 2,
+  "send.level": 0.55,
+  "send.a": 1,
+  "send.b": 0.9,
+  "seq.tempo": 72
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 7,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

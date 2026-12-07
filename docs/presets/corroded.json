@@ -1,0 +1,125 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Corroded",
+ "tags": [
+  "acid",
+  "seq",
+  "drive",
+  "loud"
+ ],
+ "about": "Insert drive after the filter, then a crush.",
+ "params": {
+  "filter.cutoff": 380,
+  "filter.res": 20,
+  "filter.env": 0.7,
+  "filter.decay": 0.25,
+  "amp.volume": 0.5,
+  "ins1.type": "drive",
+  "ins1.a": 0.6,
+  "ins1.b": 0.5,
+  "ins2.type": "crush",
+  "ins2.a": 0.55,
+  "ins2.b": 0.25,
+  "ins2.mix": 0.5,
+  "seq.tempo": 132
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 10,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 5,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 7,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

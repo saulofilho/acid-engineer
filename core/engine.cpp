@@ -95,6 +95,10 @@ void Voice::updateFilter(const Shared& g) {
     if (a[3] != 0.f) ob_.morph = clampf(ob_.morph + .5f * a[3] * menv_, 0.f, 1.f);
     if (a[4] != 0.f) pmul_ = exp2Lfo(a[4] * menv_);  // ±12 semitones
     if (a[5] != 0.f) ampT_ = std::fmax(0.f, 1.f + a[5] * menv_ - std::fmax(0.f, a[5]));
+    // Phase 9: per-note expression. Pressure moves the cutoff up to ±3 octaves, timbre Osc B's morph.
+    if (xBend != 0.f) pmul_ *= std::pow(2.f, xBend / 12.f);
+    if (xPress != 0.f) cut = clampf(cut * std::pow(2.f, 3.f * g.xPressAmt * xPress), 20.f, 18000.f);
+    if (xTimbre != 0.f) ob_.morph = clampf(ob_.morph + g.xTimbreAmt * xTimbre, 0.f, 1.f);
     fc_ = cut + envDelta_ * e;
     f1_.set(g.type1, clampf(fc_, 20.f, g.sr * .45f), res, rate);
     if (g.type2 >= 0) {
@@ -258,6 +262,8 @@ void Engine::smooth(bool jump) {
     g_.release = p_[kAmpRelease];
     g_.menvA = p_[kMenvAttack];
     g_.menvD = p_[kMenvDecay];
+    g_.xPressAmt = p_[kMpePressure];
+    g_.xTimbreAmt = p_[kMpeTimbre];
     for (float& a : g_.envTo) a = 0.f;
     g_.envTo[choiceOf(p_[kMenvDest])] += p_[kMenvAmount];
     // Osc levels and the engine knobs glide like the filter, so they never click.
@@ -401,8 +407,22 @@ void Engine::noteOn(int midi) {
                 if (pick < 0 || v_[i].order < v_[pick].order) pick = i;
             }
     }
+    v_[pick].xBend = v_[pick].xPress = v_[pick].xTimbre = 0.f;  // the shell sends the channel's state after noteOn
     v_[pick].steal(hz, peakFor(0.f), 0.f, p_[kFilterEnv], p_[kFilterDecay], midi, ++order_, g_);
     lastVoice_ = pick;
+}
+
+void Engine::noteExpression(int midi, int kind, float value) {
+    auto set = [&](Voice& v) {
+        if (kind == 0) v.xBend = clampf(value, -96.f, 96.f);
+        else if (kind == 1) v.xPress = clampf(value, 0.f, 1.f);
+        else if (kind == 2) v.xTimbre = clampf(value, 0.f, 1.f) - .5f;
+    };
+    if (!poly()) {  // mono: the key that sounds owns voice 0
+        if (heldN_ > 0 && held_[heldN_ - 1] == midi) set(v_[0]);
+        return;
+    }
+    for (int i = 1; i < kVoices; ++i) if (v_[i].midi == midi) set(v_[i]);
 }
 
 void Engine::noteOff(int midi) {

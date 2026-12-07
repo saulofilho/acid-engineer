@@ -49,8 +49,9 @@
         <button class="btn wh" id="clear">Clear</button>
         <button class="btn pk" id="tourBtn">Guided tour</button>
         <div class="presets">
-          <label class="sr" for="presetSel">Preset</label>
-          <select id="presetSel"></select>
+          <button class="btn wh" id="prevPreset" aria-label="Previous preset">◀</button>
+          <button class="btn wh" id="browse" aria-expanded="false" aria-controls="browser">Presets</button>
+          <button class="btn wh" id="nextPreset" aria-label="Next preset">▶</button>
           <label class="sr" for="presetName">Preset name</label>
           <input type="text" id="presetName" maxlength="40" value="Untitled">
           <button class="btn wh" id="save">Save</button>
@@ -58,6 +59,7 @@
           <input type="file" id="file" accept="application/json,.json" hidden>
         </div>
       </div>
+      <div class="browser" id="browser" role="region" aria-label="Preset browser" hidden></div>
       <p class="mono status" id="status" aria-live="polite"></p>
       <div class="steps" id="steps"></div>
       <p class="mono kbdhint">Note: click = up, shift-click or right-click = down, wheel or arrows also work · gate, accent, slide toggle</p>
@@ -74,7 +76,7 @@
 </main>
 
 <footer class="wrap mono">
-  ACID ENGINEER · phase 8 · engine: <span id="engineName">…</span> (<a href="?engine=standin">phase 0 stand-in</a> · <a href="./">core</a>) · modules marked with a phase number arrive in that phase.
+  ACID ENGINEER · phase 9 · <span id="cpu">CPU –</span> · engine: <span id="engineName">…</span> (<a href="?engine=standin">phase 0 stand-in</a> · <a href="./">core</a>) · modules marked with a phase number arrive in that phase.
 </footer>
 <script type="module" src="../js/play.js"></script>
 </body>

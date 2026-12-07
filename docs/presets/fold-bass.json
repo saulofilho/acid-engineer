@@ -1,0 +1,122 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Fold Bass",
+ "tags": [
+  "bass",
+  "wavetable",
+  "seq"
+ ],
+ "about": "Osc B folds the fold table; Osc A off.",
+ "params": {
+  "osc.level": 0,
+  "oscb.engine": "wavetable",
+  "oscb.table": "fold",
+  "oscb.morph": 0.3,
+  "oscb.shape": 0.5,
+  "oscb.level": 0.8,
+  "filter.cutoff": 600,
+  "filter.res": 8,
+  "filter.env": 0.4,
+  "filter.decay": 0.25,
+  "seq.tempo": 124
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 5,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

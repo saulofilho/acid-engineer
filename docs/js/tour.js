@@ -248,7 +248,23 @@ export const CHAPTERS = [{
       text:"Every modulation source has a colour: LFO 1 pink, LFO 2 sky, LFO 3 green, the mod envelope orange, macros yellow, the step value violet. The ring around a moving knob takes the colour of whatever moves it most.",
       task:"Turn LFO 1 Depth above 0.3.", done:a=>a.get("mod.depth")>.3 },
     { id:"vis-end", at:"#rack", title:"That is phase 8",
-      text:"A table you can see, a spectrum, and colours that tell you who moves what. In the plugin the window can now be resized from its corner, and it keeps its size. Next phase: presets and sharing." },
+      text:"A table you can see, a spectrum, and colours that tell you who moves what. In the plugin the window can now be resized from its corner, and it keeps its size. Next chapter: presets and expression." },
+  ]}, {
+  id:"presets", title:"Presets and expression", steps: [
+    { id:"browse", at:"#browse", title:"The preset browser",
+      text:"Fifty-odd factory patches, each with tags. The browser stays open while you click through them, so you can hear one after another.",
+      task:"Open the browser with the Presets button.", done:()=>!document.getElementById("browser").hidden },
+    { id:"tags", at:".brtags", title:"Filter by tags",
+      text:"Tags narrow the list; with two chosen, a preset must have both. The search box looks in names, tags and descriptions.",
+      task:"Press the pad tag.", done:()=>document.querySelector('.brtags [data-tag="pad"]')?.getAttribute("aria-pressed")==="true" },
+    { id:"audition", at:"#nextPreset", title:"Step through",
+      text:"◀ and ▶ load the previous and next preset in what the filter shows. Pads are for the keys: hold a chord on the keyboard (A W S E D …).",
+      task:"Load a pad and hold two keys.", done:a=>a.get("voice.mode")==="poly" && a.held()>=2 },
+    { id:"mpe", at:P("mpe.mode"), title:"One hand per note",
+      text:"With an MPE controller, each note gets its own channel: bend, pressure and slide act on that note alone. Bend sets the range in semitones; Pressure and Slide how far they move the cutoff and Osc B's morph. In the browser, Connect MIDI asks for your MIDI inputs.",
+      task:"Set MIDI to mpe.", done:a=>a.get("mpe.mode")==="mpe" },
+    { id:"presets-end", at:"#rack", title:"That is phase 9",
+      text:"Presets, MPE and a CPU readout at the bottom of the page. Save your own patches with Save; they load back with Load or by dropping the file on the page. That is the whole synth." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

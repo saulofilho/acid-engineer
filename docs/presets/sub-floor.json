@@ -1,0 +1,119 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Sub Floor",
+ "tags": [
+  "bass",
+  "dark"
+ ],
+ "about": "Square into a closed ladder: weight, no squelch.",
+ "params": {
+  "osc.wave": "square",
+  "osc.tune": -12,
+  "filter.model": "ladder",
+  "filter.cutoff": 140,
+  "filter.res": 4,
+  "filter.env": 0.2,
+  "filter.decay": 0.2,
+  "amp.drive": 0.2,
+  "seq.tempo": 120
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

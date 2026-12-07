@@ -93,6 +93,10 @@
     {"id": "arp.mode",     "label": "Arp",      "module": "seq",    "type": "choice", "choices": ["off", "up", "down", "updown", "random", "played"], "default": "off", "phase": 6},
     {"id": "arp.rate",     "label": "Arp rate", "module": "seq",    "type": "choice", "choices": ["1/8", "1/16", "1/32"], "default": "1/16", "phase": 6},
     {"id": "arp.octaves",  "label": "Octaves",  "module": "seq",    "min": 1,    "max": 3,    "default": 1,    "step": 1, "unit": "",    "curve": "lin", "phase": 6},
-    {"id": "arp.gate",     "label": "Arp gate", "module": "seq",    "min": 0.1,  "max": 1,    "default": 0.5,  "unit": "",    "curve": "lin", "phase": 6}
+    {"id": "arp.gate",     "label": "Arp gate", "module": "seq",    "min": 0.1,  "max": 1,    "default": 0.5,  "unit": "",    "curve": "lin", "phase": 6},
+    {"id": "mpe.mode",     "label": "MIDI",     "module": "mpe",    "type": "choice", "choices": ["normal", "mpe"], "default": "normal", "phase": 9},
+    {"id": "mpe.bend",     "label": "Bend",     "module": "mpe",    "min": 1,    "max": 48,   "default": 48,   "step": 1, "unit": "st",  "curve": "lin", "phase": 9},
+    {"id": "mpe.pressure", "label": "Pressure", "module": "mpe",    "min": -1,   "max": 1,    "default": 0.5,  "unit": "",    "curve": "lin", "phase": 9},
+    {"id": "mpe.timbre",   "label": "Slide",    "module": "mpe",    "min": -1,   "max": 1,    "default": 0.5,  "unit": "",    "curve": "lin", "phase": 9}
   ]
 }

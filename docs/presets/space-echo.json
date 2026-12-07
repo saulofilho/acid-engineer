@@ -1,0 +1,121 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Space Echo",
+ "tags": [
+  "fx",
+  "delay",
+  "seq"
+ ],
+ "about": "High feedback, the tone darkening every repeat.",
+ "params": {
+  "filter.cutoff": 800,
+  "filter.res": 15,
+  "filter.env": 0.5,
+  "filter.decay": 0.2,
+  "send.type": "delay",
+  "send.level": 0.6,
+  "send.a": 0.7,
+  "send.b": 0.8,
+  "send.tone": 0.3,
+  "seq.tempo": 96
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 7,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

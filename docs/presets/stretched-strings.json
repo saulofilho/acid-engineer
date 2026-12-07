@@ -1,0 +1,134 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Stretched Strings",
+ "tags": [
+  "pad",
+  "poly",
+  "harmonic"
+ ],
+ "about": "Additive with stretched partials, a slow swell.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.attack": 0.8,
+  "amp.decay": 1,
+  "amp.sustain": 0.8,
+  "amp.release": 1.5,
+  "filter.env": 0,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "send.type": "reverb",
+  "send.level": 0.35,
+  "send.a": 0.85,
+  "send.b": 0.7,
+  "seq.tempo": 80,
+  "amp.volume": 0.55,
+  "osc.level": 0.25,
+  "oscb.engine": "harmonic",
+  "oscb.level": 0.7,
+  "oscb.morph": 0.55,
+  "oscb.shape": 0.3,
+  "filter.cutoff": 1800,
+  "ins1.type": "chorus",
+  "ins1.a": 0.2,
+  "ins1.b": 0.5
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

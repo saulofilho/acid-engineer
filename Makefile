@@ -5,6 +5,8 @@
 #   make test     native tests, writes out/squelch.wav
 #   make wasm     docs/wasm/acid-engineer.wasm for the site
 #   make equiv    WASM render vs native render (needs node)
+#   make profile  CPU per kind of patch (phase 9)
+#   make presets  write the factory presets and render each through the WASM core
 
 CXX  ?= clang++
 EMCC ?= emcc
@@ -27,9 +29,9 @@ endif
 CORE := core/engine.cpp core/engines.cpp core/filters.cpp core/fx.cpp
 HDRS := core/engine.h core/engines.h core/filters.h core/fx.h core/params.gen.h
 WASM := docs/wasm/acid-engineer.wasm
-EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off,ae_cutoff2,ae_mod,ae_set_step_x,ae_buffer_r,ae_table_frame,ae_sound_data,ae_sound_max,ae_sound_build,ae_sound_hz,ae_sound_root,ae_sound_cut,ae_sound_cycles
+EXPORTS := ae_init,ae_param_count,ae_set_param,ae_set_step,ae_note_on,ae_note_off,ae_play,ae_stop,ae_buffer,ae_process,ae_cutoff,ae_step_count,ae_last_step,ae_last_accent,ae_voices,ae_all_notes_off,ae_cutoff2,ae_mod,ae_set_step_x,ae_buffer_r,ae_table_frame,ae_note_expr,ae_sound_data,ae_sound_max,ae_sound_build,ae_sound_hz,ae_sound_root,ae_sound_cut,ae_sound_cycles
 
-.PHONY: all test wasm equiv params clean plugin
+.PHONY: all test wasm equiv params clean plugin profile presets
 all: params test wasm equiv
 
 params: core/params.gen.h
@@ -54,6 +56,16 @@ $(WASM): $(CORE) core/wasm_api.cpp $(HDRS)
 
 equiv: $(WASM) test
 	node tests/wasm_equivalence.mjs
+
+# Phase 9: CPU per kind of patch (native), and every factory preset rendered through the WASM core.
+profile: $(CORE) $(HDRS) tools/profile.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -O3 -o build/profile tools/profile.cpp $(CORE)
+	./build/profile
+
+presets: $(WASM)
+	python3 tools/make_presets.py
+	node tools/check_presets.mjs
 
 # JUCE plugin (VST3 / AU / standalone). The first run downloads JUCE.
 plugin: params

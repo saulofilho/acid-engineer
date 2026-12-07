@@ -1,0 +1,118 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Talking Acid",
+ "tags": [
+  "acid",
+  "seq",
+  "formant"
+ ],
+ "about": "Formant filter: the envelope says the vowels.",
+ "params": {
+  "filter.model": "formant",
+  "filter.cutoff": 700,
+  "filter.res": 12,
+  "filter.env": 0.6,
+  "filter.decay": 0.35,
+  "amp.drive": 0.45,
+  "seq.tempo": 124
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 10,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 5,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 7,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

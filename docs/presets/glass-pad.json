@@ -1,0 +1,135 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Glass Pad",
+ "tags": [
+  "pad",
+  "poly",
+  "wavetable",
+  "reverb"
+ ],
+ "about": "Acid table, slow morph by LFO 3.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.attack": 0.8,
+  "amp.decay": 1,
+  "amp.sustain": 0.8,
+  "amp.release": 1.5,
+  "filter.env": 0,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "send.type": "reverb",
+  "send.level": 0.35,
+  "send.a": 0.85,
+  "send.b": 0.7,
+  "seq.tempo": 80,
+  "amp.volume": 0.55,
+  "osc.level": 0.2,
+  "oscb.engine": "wavetable",
+  "oscb.table": "acid",
+  "oscb.level": 0.7,
+  "filter.cutoff": 2400,
+  "mx.1.src": "lfo3",
+  "mx.1.dest": "morph",
+  "mx.1.amount": 0.8,
+  "mod3.rate": 0.1
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

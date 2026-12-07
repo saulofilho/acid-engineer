@@ -1,0 +1,123 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Growl",
+ "tags": [
+  "bass",
+  "formant",
+  "lfo"
+ ],
+ "about": "Formant on Filter 2, an LFO moving it.",
+ "params": {
+  "filter.cutoff": 900,
+  "filter.res": 6,
+  "filter.env": 0.3,
+  "filter2.type": "formant",
+  "filter2.cutoff": 700,
+  "filter2.res": 10,
+  "mod.rate": 3,
+  "mod.depth": 0.5,
+  "mod.dest": "cutoff2",
+  "mod.shape": "triangle",
+  "amp.drive": 0.5,
+  "seq.tempo": 140
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

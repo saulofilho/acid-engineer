@@ -35,8 +35,11 @@ juce_add_plugin(AcidEngineer
   NEEDS_WEB_BROWSER TRUE
   COPY_PLUGIN_AFTER_BUILD FALSE)
 
-# The UI files the WebView loads (basenames must be unique).
+# The UI files the WebView loads (basenames must be unique). Phase 9: every factory
+# preset (re-run cmake after `make presets` adds one).
+file(GLOB ACID_PRESETS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/presets/*.json")
 juce_add_binary_data(AcidUI SOURCES
+  ${ACID_PRESETS}
   docs/play/index.html
   docs/css/site.css
   docs/js/art.js
@@ -47,12 +50,7 @@ juce_add_binary_data(AcidUI SOURCES
   docs/js/tour.js
   docs/js/sound.js
   docs/js/themes.js
-  docs/js/params.json
-  docs/presets/index.json
-  docs/presets/squelch.json
-  docs/presets/deep-dub.json
-  docs/presets/screamer.json
-  docs/presets/init.json)
+  docs/js/params.json)
 
 target_sources(AcidEngineer PRIVATE
   plugin/PluginProcessor.cpp

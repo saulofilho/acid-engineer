@@ -36,9 +36,9 @@ public:
     // ---- message thread, called by the editor ----
     void handleUiMessage(const juce::var& message);
     juce::var stateForUi() const;        // {name, params:{id:value}, pattern:[...], playing}
-    juce::var telemetryForUi();
+    juce::var telemetryForUi();          // {fc, fc2, steps:[{i,acc}], scope:[...], params:{changed}, cpu}
     juce::var tableForUi(int table);       // phase 8: {t, data:[8 x 128]} or data null
-    int editorW = 1100, editorH = 820;     // phase 8: the window's size, kept with the state          // {fc, fc2, steps:[{i,acc}], scope:[...], params:{changed}}
+    int editorW = 1100, editorH = 820;     // phase 8: the window's size, kept with the state
     juce::var loadSoundFromUi(const juce::var& message);  // {name, data: base64 16-bit PCM} -> the analysis
     void freeOldSounds();
 
@@ -80,6 +80,16 @@ private:
     std::atomic<float> cutoff_{420.f}, cutoff2_{1200.f};
     std::atomic<float> mod_[4] = {};
     std::atomic<int> voices_{0};
+    std::atomic<float> cpu_{0.f};          // phase 9: render time / block time
+
+    // Phase 9: MPE. Each channel's last bend (-1..1), pressure and slide (CC 74), and
+    // the channel each sounding note came on. In "normal" mode every channel acts on
+    // every note with a ±2 st bend; in "mpe" mode channel 1 is the master (±2 st on
+    // every note) and channels 2–16 act on their own notes with mpe.bend semitones.
+    std::array<float, 16> chBend_{}, chPress_{}, chSlide_{};
+    std::array<int, 128> noteCh_{};
+    void sendExpression(int note, int ch);
+    void expressChannel(int ch);
     uint32_t lastStepCount_ = 0;
 
     std::array<ae::Step, ae::kSteps> pattern_{};  // message thread copy, saved with the state

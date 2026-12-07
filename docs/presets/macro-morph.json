@@ -1,0 +1,126 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Macro Morph",
+ "tags": [
+  "seq",
+  "macro",
+  "wavetable"
+ ],
+ "about": "Macro 1 opens the filter and moves the table together.",
+ "params": {
+  "osc.level": 0.4,
+  "oscb.engine": "wavetable",
+  "oscb.table": "acid",
+  "oscb.level": 0.6,
+  "filter.cutoff": 300,
+  "filter.res": 16,
+  "filter.env": 0.5,
+  "macro.1": 0.3,
+  "mx.1.src": "macro1",
+  "mx.1.dest": "cutoff",
+  "mx.1.amount": 0.7,
+  "mx.2.src": "macro1",
+  "mx.2.dest": "morph",
+  "mx.2.amount": 1,
+  "seq.tempo": 126
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 10,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 7,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 5,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 3,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 10,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

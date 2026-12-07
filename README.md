@@ -10,7 +10,7 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 8, visuals.** The site and the full interface are built (phase 0), `/play/`
+**Phase 9, presets and release: every phase of the plan is built.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
 Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
@@ -34,10 +34,13 @@ output stereo and adds two inserts (drive, chorus, EQ, compressor, crush) and a 
 reverb or a tempo-synced ping-pong delay). Phase 8 draws what the core holds: Osc B's wavetable as
 a stack of its eight frames with the one you hear in pink, a spectrum (1024-point FFT, Hann window) next
 to the scope, a colour per modulation source on the chips and the knob rings, and a plugin window
-that resizes and keeps its size. The site has a Style picker (11 looks, each with its own face).
+that resizes and keeps its size. Phase 9 adds 52 factory presets with tags in a browser (search,
+tag filters, favourites, ◀ ▶ to step through), MPE (per-note bend, pressure and slide, in the plugin
+and through Web MIDI on the site), and a CPU readout and profile (`make profile`: the heaviest patch,
+16 voices of granular through a 4x ladder and the effects, takes about 17% of one core natively). The site has a Style picker (11 looks, each with its own face).
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
 grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
-and a How it works page. Next: phase 9 (presets and release).
+and a How it works page. What is left is listed under "Not yet" in each phase of [PLAN.md](PLAN.md).
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`, the Osc B engines in `engines.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).
@@ -78,6 +81,19 @@ make
 
 This regenerates the parameter header, runs the native tests (writing `out/squelch.wav`), builds
 `docs/wasm/acid-engineer.wasm` and checks that the WASM render matches the native one.
+
+```bash
+make presets
+```
+
+writes the factory presets from `tools/make_presets.py` and renders each one through the WASM core
+to check its level, and
+
+```bash
+make profile
+```
+
+prints how much of one CPU core each kind of patch takes.
 
 To build the plugin (needs CMake and Ninja; the first run downloads JUCE):
 

@@ -19,7 +19,7 @@ export class PluginEngine {
     this.soundB64 = ""; this.soundInfo = null; this.onSoundInfo = null;
     this.backend = window.__JUCE__.backend;
     this.backend.addEventListener("tele", m => {
-      this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices || 0;
+      this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices || 0; if (isFinite(m.cpu)) this.cpuNow = this.cpuNow == null ? m.cpu : this.cpuNow + .1*(m.cpu - this.cpuNow);
       if (m.steps) this.events.push(...m.steps);
       if (m.scope) this.scopeBuf = m.scope;
       if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
@@ -68,6 +68,7 @@ export class PluginEngine {
   setName(name){ this._send({type:"name", name}); }
   async noteOn(midi){ this.held.add(midi); this._send({type:"note", on:true, m:midi}); }
   noteOff(midi){ this.held.delete(midi); this._send({type:"note", on:false, m:midi}); }
+  cpu(){ return this.cpuNow ?? 0; }  // phase 9: the host's MIDI reaches the core directly, so no expression() here
   async play(){ this.playing = true; this._send({type:"play"}); }
   stop(){ this.playing = false; this._send({type:"stop"}); this.events.length = 0; }
   poll(){ const out = this.events; this.events = []; return out; }

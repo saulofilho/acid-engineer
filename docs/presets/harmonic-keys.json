@@ -1,0 +1,128 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Harmonic Keys",
+ "tags": [
+  "keys",
+  "harmonic",
+  "poly"
+ ],
+ "about": "Additive keys: bright on the attack via the env.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.decay": 0.6,
+  "amp.sustain": 0,
+  "amp.release": 0.4,
+  "filter.env": 0.4,
+  "filter.decay": 0.3,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "osc.level": 0.3,
+  "oscb.engine": "harmonic",
+  "oscb.level": 0.7,
+  "oscb.morph": 0.3,
+  "menv.amount": 0.6,
+  "menv.decay": 0.4,
+  "menv.dest": "morph",
+  "filter.cutoff": 2000,
+  "seq.tempo": 100
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 14,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 21,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

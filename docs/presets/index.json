@@ -1,18 +1,525 @@
 [
  {
   "file": "squelch.json",
-  "name": "Squelch"
+  "name": "Squelch",
+  "tags": [
+   "acid",
+   "bass",
+   "seq"
+  ],
+  "about": "The first sound: a 2-pole line with accents and slides."
  },
  {
   "file": "deep-dub.json",
-  "name": "Deep Dub"
+  "name": "Deep Dub",
+  "tags": [
+   "acid",
+   "bass",
+   "seq",
+   "dark"
+  ],
+  "about": "Square wave, low and slow."
  },
  {
   "file": "screamer.json",
-  "name": "Screamer"
+  "name": "Screamer",
+  "tags": [
+   "acid",
+   "lead",
+   "seq",
+   "loud"
+  ],
+  "about": "Resonance near the top and a hot drive."
+ },
+ {
+  "file": "rubber-line.json",
+  "name": "Rubber Line",
+  "tags": [
+   "acid",
+   "bass",
+   "seq"
+  ],
+  "about": "Ladder with a short, round envelope."
+ },
+ {
+  "file": "night-bus.json",
+  "name": "Night Bus",
+  "tags": [
+   "acid",
+   "bass",
+   "seq",
+   "delay"
+  ],
+  "about": "Slow squelch with echoes in eighths."
+ },
+ {
+  "file": "acid-rain.json",
+  "name": "Acid Rain",
+  "tags": [
+   "acid",
+   "seq",
+   "reverb",
+   "swing"
+  ],
+  "about": "Swung line in a big room."
+ },
+ {
+  "file": "corroded.json",
+  "name": "Corroded",
+  "tags": [
+   "acid",
+   "seq",
+   "drive",
+   "loud"
+  ],
+  "about": "Insert drive after the filter, then a crush."
+ },
+ {
+  "file": "slow-burn.json",
+  "name": "Slow Burn",
+  "tags": [
+   "acid",
+   "seq",
+   "lfo"
+  ],
+  "about": "LFO 1 sweeps the cutoff over four bars."
+ },
+ {
+  "file": "tin-can.json",
+  "name": "Tin Can",
+  "tags": [
+   "acid",
+   "seq",
+   "hp"
+  ],
+  "about": "Through a highpass: thin, all resonance."
+ },
+ {
+  "file": "late-shift.json",
+  "name": "Late Shift",
+  "tags": [
+   "acid",
+   "seq",
+   "chance"
+  ],
+  "about": "Chance on every other step, so it never plays the same bar twice."
+ },
+ {
+  "file": "hollow-point.json",
+  "name": "Hollow Point",
+  "tags": [
+   "acid",
+   "seq",
+   "notch"
+  ],
+  "about": "Notch filter: the cutoff carves a gap."
+ },
+ {
+  "file": "talking-acid.json",
+  "name": "Talking Acid",
+  "tags": [
+   "acid",
+   "seq",
+   "formant"
+  ],
+  "about": "Formant filter: the envelope says the vowels."
+ },
+ {
+  "file": "sub-floor.json",
+  "name": "Sub Floor",
+  "tags": [
+   "bass",
+   "dark"
+  ],
+  "about": "Square into a closed ladder: weight, no squelch."
+ },
+ {
+  "file": "comb-pipe.json",
+  "name": "Comb Pipe",
+  "tags": [
+   "bass",
+   "comb",
+   "seq"
+  ],
+  "about": "A comb filter rings at the cutoff."
+ },
+ {
+  "file": "fold-bass.json",
+  "name": "Fold Bass",
+  "tags": [
+   "bass",
+   "wavetable",
+   "seq"
+  ],
+  "about": "Osc B folds the fold table; Osc A off."
+ },
+ {
+  "file": "growl.json",
+  "name": "Growl",
+  "tags": [
+   "bass",
+   "formant",
+   "lfo"
+  ],
+  "about": "Formant on Filter 2, an LFO moving it."
+ },
+ {
+  "file": "pluck-bass.json",
+  "name": "Pluck Bass",
+  "tags": [
+   "bass",
+   "pluck"
+  ],
+  "about": "Short amp decay, no sustain."
+ },
+ {
+  "file": "vowel-lead.json",
+  "name": "Vowel Lead",
+  "tags": [
+   "lead",
+   "wavetable",
+   "lfo"
+  ],
+  "about": "Vowel table, LFO 1 on its morph."
+ },
+ {
+  "file": "sync-scream.json",
+  "name": "Sync Scream",
+  "tags": [
+   "lead",
+   "wavetable",
+   "loud"
+  ],
+  "about": "The sync table swept by the mod envelope."
+ },
+ {
+  "file": "chorus-lead.json",
+  "name": "Chorus Lead",
+  "tags": [
+   "lead",
+   "chorus"
+  ],
+  "about": "A plain saw made wide."
+ },
+ {
+  "file": "bent-lead.json",
+  "name": "Bent Lead",
+  "tags": [
+   "lead",
+   "mpe",
+   "poly"
+  ],
+  "about": "For MPE controllers: bend each note, pressure opens it."
+ },
+ {
+  "file": "crushed-lead.json",
+  "name": "Crushed Lead",
+  "tags": [
+   "lead",
+   "crush",
+   "seq"
+  ],
+  "about": "Bit crusher after a square."
+ },
+ {
+  "file": "echo-lead.json",
+  "name": "Echo Lead",
+  "tags": [
+   "lead",
+   "delay"
+  ],
+  "about": "Ping-pong delay in eighths."
+ },
+ {
+  "file": "vibrato-saw.json",
+  "name": "Vibrato Saw",
+  "tags": [
+   "lead",
+   "lfo"
+  ],
+  "about": "LFO 2 on pitch for a vibrato, LFO 1 on the cutoff."
+ },
+ {
+  "file": "harmonic-whistle.json",
+  "name": "Harmonic Whistle",
+  "tags": [
+   "lead",
+   "harmonic"
+  ],
+  "about": "Additive, dark tilt, stretched partials."
+ },
+ {
+  "file": "glass-pad.json",
+  "name": "Glass Pad",
+  "tags": [
+   "pad",
+   "poly",
+   "wavetable",
+   "reverb"
+  ],
+  "about": "Acid table, slow morph by LFO 3."
+ },
+ {
+  "file": "grain-cloud.json",
+  "name": "Grain Cloud",
+  "tags": [
+   "pad",
+   "poly",
+   "granular",
+   "reverb"
+  ],
+  "about": "Granular on the built-in vowel source."
+ },
+ {
+  "file": "vowel-choir.json",
+  "name": "Vowel Choir",
+  "tags": [
+   "pad",
+   "poly",
+   "wavetable",
+   "chorus"
+  ],
+  "about": "Vowel table through a chorus."
+ },
+ {
+  "file": "stretched-strings.json",
+  "name": "Stretched Strings",
+  "tags": [
+   "pad",
+   "poly",
+   "harmonic"
+  ],
+  "about": "Additive with stretched partials, a slow swell."
+ },
+ {
+  "file": "warm-room.json",
+  "name": "Warm Room",
+  "tags": [
+   "pad",
+   "poly",
+   "reverb"
+  ],
+  "about": "Two saws' worth of plain warmth in a room."
+ },
+ {
+  "file": "ice-field.json",
+  "name": "Ice Field",
+  "tags": [
+   "pad",
+   "poly",
+   "notch",
+   "lfo"
+  ],
+  "about": "Notch swept slowly through a bright pad."
+ },
+ {
+  "file": "pressure-pad.json",
+  "name": "Pressure Pad",
+  "tags": [
+   "pad",
+   "poly",
+   "mpe"
+  ],
+  "about": "MPE: pressure opens each note, slide moves the table."
+ },
+ {
+  "file": "dark-matter.json",
+  "name": "Dark Matter",
+  "tags": [
+   "pad",
+   "poly",
+   "dark",
+   "comb"
+  ],
+  "about": "Filter 2 comb in parallel: a ringing undertone."
+ },
+ {
+  "file": "marimba.json",
+  "name": "Marimba",
+  "tags": [
+   "keys",
+   "modal",
+   "poly",
+   "pluck"
+  ],
+  "about": "Modal bars, struck harder on accents."
+ },
+ {
+  "file": "steel-drum.json",
+  "name": "Steel Drum",
+  "tags": [
+   "keys",
+   "modal",
+   "poly"
+  ],
+  "about": "Modal membrane, a long ring."
+ },
+ {
+  "file": "bell-bar.json",
+  "name": "Bell Bar",
+  "tags": [
+   "keys",
+   "modal",
+   "reverb"
+  ],
+  "about": "String-to-bar material, long decay, a room."
+ },
+ {
+  "file": "comb-pluck.json",
+  "name": "Comb Pluck",
+  "tags": [
+   "pluck",
+   "comb",
+   "poly"
+  ],
+  "about": "Karplus-ish: a comb rings after a short burst."
+ },
+ {
+  "file": "harmonic-keys.json",
+  "name": "Harmonic Keys",
+  "tags": [
+   "keys",
+   "harmonic",
+   "poly"
+  ],
+  "about": "Additive keys: bright on the attack via the env."
+ },
+ {
+  "file": "ratchet-pluck.json",
+  "name": "Ratchet Pluck",
+  "tags": [
+   "pluck",
+   "seq",
+   "ratchet"
+  ],
+  "about": "Ratchets on the off-beats."
+ },
+ {
+  "file": "clavinet-funk.json",
+  "name": "Clavinet Funk",
+  "tags": [
+   "keys",
+   "bp",
+   "swing"
+  ],
+  "about": "Bandpass pluck with swing."
+ },
+ {
+  "file": "granular-wind.json",
+  "name": "Granular Wind",
+  "tags": [
+   "fx",
+   "granular",
+   "lfo"
+  ],
+  "about": "Grains with a random LFO on position."
+ },
+ {
+  "file": "drone.json",
+  "name": "Drone",
+  "tags": [
+   "fx",
+   "dark",
+   "wavetable"
+  ],
+  "about": "One long note, three LFOs moving it."
+ },
+ {
+  "file": "space-echo.json",
+  "name": "Space Echo",
+  "tags": [
+   "fx",
+   "delay",
+   "seq"
+  ],
+  "about": "High feedback, the tone darkening every repeat."
+ },
+ {
+  "file": "ring-out.json",
+  "name": "Ring Out",
+  "tags": [
+   "fx",
+   "modal",
+   "reverb"
+  ],
+  "about": "Modal strikes in a huge room."
+ },
+ {
+  "file": "bitstorm.json",
+  "name": "Bitstorm",
+  "tags": [
+   "fx",
+   "crush",
+   "lfo"
+  ],
+  "about": "Crusher rate swept by a square LFO on the cutoff."
+ },
+ {
+  "file": "chance-walk.json",
+  "name": "Chance Walk",
+  "tags": [
+   "seq",
+   "chance",
+   "reverb"
+  ],
+  "about": "Every step can fall out: a walk that changes."
+ },
+ {
+  "file": "ratchet-run.json",
+  "name": "Ratchet Run",
+  "tags": [
+   "seq",
+   "ratchet",
+   "acid"
+  ],
+  "about": "Rolls into the downbeats."
+ },
+ {
+  "file": "swing-funk.json",
+  "name": "Swing Funk",
+  "tags": [
+   "seq",
+   "swing",
+   "bass"
+  ],
+  "about": "Heavy swing on a ladder bass."
+ },
+ {
+  "file": "step-talk.json",
+  "name": "Step Talk",
+  "tags": [
+   "seq",
+   "formant",
+   "step"
+  ],
+  "about": "The step value moves a formant filter: a vowel per step."
+ },
+ {
+  "file": "arp-rise.json",
+  "name": "Arp Rise",
+  "tags": [
+   "seq",
+   "arp",
+   "poly"
+  ],
+  "about": "Hold a chord: the arp climbs three octaves."
+ },
+ {
+  "file": "macro-morph.json",
+  "name": "Macro Morph",
+  "tags": [
+   "seq",
+   "macro",
+   "wavetable"
+  ],
+  "about": "Macro 1 opens the filter and moves the table together."
  },
  {
   "file": "init.json",
-  "name": "Init"
+  "name": "Init",
+  "tags": [
+   "init"
+  ],
+  "about": "Every knob at its default."
  }
 ]

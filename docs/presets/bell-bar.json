@@ -1,0 +1,129 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Bell Bar",
+ "tags": [
+  "keys",
+  "modal",
+  "reverb"
+ ],
+ "about": "String-to-bar material, long decay, a room.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.decay": 2,
+  "amp.sustain": 0,
+  "amp.release": 0.4,
+  "filter.env": 0,
+  "filter.decay": 0.3,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "osc.level": 0,
+  "oscb.engine": "modal",
+  "oscb.level": 0.85,
+  "oscb.morph": 0.65,
+  "oscb.shape": 0.8,
+  "oscb.tune": 12,
+  "filter.cutoff": 3000,
+  "send.level": 0.3,
+  "send.a": 0.7,
+  "seq.tempo": 90
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 24,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

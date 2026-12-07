@@ -1,0 +1,125 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Vowel Lead",
+ "tags": [
+  "lead",
+  "wavetable",
+  "lfo"
+ ],
+ "about": "Vowel table, LFO 1 on its morph.",
+ "params": {
+  "osc.level": 0.3,
+  "oscb.engine": "wavetable",
+  "oscb.table": "vowel",
+  "oscb.level": 0.8,
+  "oscb.tune": 12,
+  "filter.cutoff": 2200,
+  "filter.res": 4,
+  "filter.env": 0.2,
+  "mod.rate": 0.8,
+  "mod.depth": 0.6,
+  "mod.dest": "morph",
+  "amp.release": 0.2,
+  "send.level": 0.2,
+  "seq.tempo": 110
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

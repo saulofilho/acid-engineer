@@ -1,0 +1,124 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Sync Scream",
+ "tags": [
+  "lead",
+  "wavetable",
+  "loud"
+ ],
+ "about": "The sync table swept by the mod envelope.",
+ "params": {
+  "osc.level": 0,
+  "oscb.engine": "wavetable",
+  "oscb.table": "sync",
+  "oscb.level": 0.8,
+  "filter.cutoff": 2500,
+  "filter.res": 6,
+  "filter.env": 0.2,
+  "menv.amount": 0.8,
+  "menv.decay": 0.5,
+  "menv.dest": "morph",
+  "amp.drive": 0.6,
+  "amp.volume": 0.55,
+  "seq.tempo": 132
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 22,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

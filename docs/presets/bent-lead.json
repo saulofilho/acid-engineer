@@ -1,0 +1,128 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Bent Lead",
+ "tags": [
+  "lead",
+  "mpe",
+  "poly"
+ ],
+ "about": "For MPE controllers: bend each note, pressure opens it.",
+ "params": {
+  "voice.mode": "poly",
+  "mpe.mode": "mpe",
+  "mpe.bend": 48,
+  "mpe.pressure": 0.7,
+  "mpe.timbre": 0.5,
+  "osc.level": 0.5,
+  "oscb.engine": "wavetable",
+  "oscb.table": "acid",
+  "oscb.level": 0.6,
+  "filter.cutoff": 500,
+  "filter.res": 10,
+  "filter.env": 0.2,
+  "amp.attack": 0.02,
+  "amp.release": 0.4,
+  "amp.volume": 0.55,
+  "send.level": 0.25,
+  "seq.tempo": 100
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 5,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

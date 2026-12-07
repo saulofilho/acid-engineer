@@ -2,14 +2,17 @@
  "format": "acid-engineer-preset",
  "version": 1,
  "name": "Squelch",
+ "tags": [
+  "acid",
+  "bass",
+  "seq"
+ ],
+ "about": "The first sound: a 2-pole line with accents and slides.",
  "params": {
-  "osc.wave": "saw",
   "filter.cutoff": 420,
   "filter.res": 16,
   "filter.env": 0.6,
   "filter.decay": 0.28,
-  "amp.accent": 0.7,
-  "amp.drive": 0.3,
   "seq.tempo": 128
  },
  "pattern": [

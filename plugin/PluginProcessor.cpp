@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 8;
+constexpr int kCurrentPhase = 9;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -51,6 +51,7 @@ bool AcidProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
 }
 
 void AcidProcessor::prepareToPlay(double sampleRate, int) {
+    noteCh_.fill(-1); chBend_.fill(0.f); chPress_.fill(0.f); chSlide_.fill(0.f);
     engine_.init(float(sampleRate));
     for (int i = 0; i < ae::kParamCount; ++i) {
         applied_[size_t(i)] = raw_[size_t(i)] ? raw_[size_t(i)]->load() : ae::kParams[i].def;
@@ -61,8 +62,28 @@ void AcidProcessor::prepareToPlay(double sampleRate, int) {
     lastStepCount_ = engine_.stepCount();
 }
 
+void AcidProcessor::sendExpression(int note, int ch) {
+    const bool mpe = applied_[size_t(ae::kMpeMode)] >= .5f;
+    const bool member = mpe && ch > 0;
+    float bend = (member ? applied_[size_t(ae::kMpeBend)] : 2.f) * chBend_[size_t(ch)];
+    if (member) bend += 2.f * chBend_[0];  // the master channel bends every note
+    engine_.noteExpression(note, 0, bend);
+    engine_.noteExpression(note, 1, chPress_[size_t(ch)]);
+    engine_.noteExpression(note, 2, chSlide_[size_t(ch)] > 0.f ? chSlide_[size_t(ch)] : .5f);
+}
+
+void AcidProcessor::expressChannel(int ch) {
+    const bool mpe = applied_[size_t(ae::kMpeMode)] >= .5f;
+    for (int note = 0; note < 128; ++note) {
+        const int nc = noteCh_[size_t(note)];
+        if (nc < 0) continue;
+        if (!mpe || nc == ch || ch == 0) sendExpression(note, mpe ? nc : ch);
+    }
+}
+
 void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
 
     // 0. A newly loaded sound.
     if (ae::Sound* s = pendingSound_.exchange(nullptr)) {
@@ -99,11 +120,22 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
         const int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > pos) { engine_.process(out + pos, outR ? outR + pos : nullptr, at - pos); pos = at; }
         const auto m = meta.getMessage();
-        if (m.isNoteOn()) engine_.noteOn(m.getNoteNumber());
-        else if (m.isNoteOff()) engine_.noteOff(m.getNoteNumber());
+        if (m.isNoteOn()) {
+            const int note = m.getNoteNumber(), ch = m.getChannel() - 1;
+            engine_.noteOn(note);
+            noteCh_[note] = ch;
+            sendExpression(note, ch);  // the channel's bend, pressure and slide from before the note
+        }
+        else if (m.isNoteOff()) { engine_.noteOff(m.getNoteNumber()); noteCh_[m.getNoteNumber()] = -1; }
+        else if (m.isPitchWheel()) { chBend_[m.getChannel() - 1] = (m.getPitchWheelValue() - 8192) / 8192.f; expressChannel(m.getChannel() - 1); }
+        else if (m.isChannelPressure()) { chPress_[m.getChannel() - 1] = m.getChannelPressureValue() / 127.f; expressChannel(m.getChannel() - 1); }
+        else if (m.isAftertouch()) engine_.noteExpression(m.getNoteNumber(), 1, m.getAfterTouchValue() / 127.f);
+        else if (m.isController() && m.getControllerNumber() == 74) { chSlide_[m.getChannel() - 1] = m.getControllerValue() / 127.f; expressChannel(m.getChannel() - 1); }
         else if (m.isAllNotesOff() || m.isAllSoundOff()) { engine_.stop(); engine_.allNotesOff(); }
     }
     if (pos < n) engine_.process(out + pos, outR ? outR + pos : nullptr, n - pos);
+    const double used = juce::Time::getMillisecondCounterHiRes() - t0;
+    cpu_.store(float(used / (1000.0 * n / getSampleRate())));  // phase 9: share of the block's time spent rendering
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);
 
     // 4. Telemetry.
@@ -265,6 +297,7 @@ juce::var AcidProcessor::telemetryForUi() {
     for (auto& m : mod_) mod.add(m.load());
     root->setProperty("mod", mod);  // LFO 1, LFO 2, mod envelope, LFO 3
     root->setProperty("voices", voices_.load());
+    root->setProperty("cpu", cpu_.load());
 
     juce::Array<juce::var> steps;
     stepFifo_.read(stepFifo_.getNumReady()).forEach([this, &steps](int idx) {

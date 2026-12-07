@@ -1,0 +1,133 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Drone",
+ "tags": [
+  "fx",
+  "dark",
+  "wavetable"
+ ],
+ "about": "One long note, three LFOs moving it.",
+ "params": {
+  "osc.tune": -12,
+  "osc.level": 0.5,
+  "oscb.engine": "wavetable",
+  "oscb.table": "fold",
+  "oscb.level": 0.5,
+  "filter.model": "ladder",
+  "filter.cutoff": 300,
+  "filter.res": 14,
+  "filter.env": 0,
+  "mod.rate": 0.07,
+  "mod.depth": 0.4,
+  "mod2.rate": 0.13,
+  "mod2.depth": 0.3,
+  "mod2.dest": "morph",
+  "mx.1.src": "lfo3",
+  "mx.1.dest": "res",
+  "mx.1.amount": 0.3,
+  "mod3.rate": 0.05,
+  "amp.attack": 1.5,
+  "amp.release": 3,
+  "send.level": 0.3,
+  "seq.tempo": 60
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

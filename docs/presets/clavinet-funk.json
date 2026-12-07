@@ -1,0 +1,123 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Clavinet Funk",
+ "tags": [
+  "keys",
+  "bp",
+  "swing"
+ ],
+ "about": "Bandpass pluck with swing.",
+ "params": {
+  "filter.model": "bp",
+  "filter.cutoff": 1100,
+  "filter.env": 0.5,
+  "filter.decay": 0.15,
+  "amp.decay": 0.35,
+  "amp.sustain": 0,
+  "amp.release": 0.05,
+  "amp.volume": 0.9,
+  "filter.res": 12,
+  "seq.swing": 0.22,
+  "amp.drive": 0.4,
+  "seq.tempo": 104
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 10,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

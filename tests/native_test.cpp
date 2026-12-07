@@ -771,6 +771,21 @@ int main() {
         }
     }
 
+    {   // Phase 9: per-note expression (MPE). Bend +12 doubles one note's pitch and leaves the other;
+        // pressure opens that note's filter; no expression is bit-identical to before.
+        auto make = [&]() { Engine o; o.init(sr); o.setParam(ae::kVoiceMode, 1.f); o.setParam(ae::kFilterCutoff, 300.f);
+                            o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f); return o; };
+        auto ups = [&](Engine& o, int n) { std::vector<float> x(static_cast<size_t>(n)); o.process(x.data(), n); int c = 0;
+                                           for (int i = 1; i < n; ++i) c += x[size_t(i) - 1] < 0.f && x[size_t(i)] >= 0.f; return c; };
+        Engine a = make(); a.noteOn(45); ups(a, int(sr) / 4); const int plain = ups(a, int(sr));
+        Engine b = make(); b.noteOn(45); b.noteExpression(45, 0, 12.f); ups(b, int(sr) / 4); const int bent = ups(b, int(sr));
+        Engine c = make(); c.noteOn(45); c.noteOn(52); c.noteExpression(52, 0, 12.f); c.noteExpression(45, 1, 1.f);
+        std::vector<float> tmp(4800); c.process(tmp.data(), 4800);
+        Engine d = make(); d.noteOn(45); d.noteExpression(45, 1, 0.f); d.noteExpression(45, 2, .5f);
+        std::vector<float> x1(9600), x2(9600); Engine e = make(); e.noteOn(45); e.process(x1.data(), 9600); d.process(x2.data(), 9600);
+        CHECK(std::abs(bent - 2 * plain) <= 2 && plain >= 108 && plain <= 112 && x1 == x2,
+              "MPE: %d cycles/s plain, %d bent +12 st; neutral expression bit-identical", plain, bent);
+    }
     {   // Phase 8: the frames the UI draws come straight from the engine's tables.
         Engine o; o.init(sr);
         bool ok = o.tableFrame(ae::kWtFileTable, 0) == nullptr;

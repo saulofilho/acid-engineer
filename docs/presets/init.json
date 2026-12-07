@@ -2,6 +2,10 @@
  "format": "acid-engineer-preset",
  "version": 1,
  "name": "Init",
+ "tags": [
+  "init"
+ ],
+ "about": "Every knob at its default.",
  "params": {},
  "pattern": [
   {

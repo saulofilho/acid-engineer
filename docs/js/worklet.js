@@ -5,10 +5,13 @@
 const TELE_BLOCKS = 8;   // 8 x 128 samples between telemetry messages
 const SCOPE = 1024;
 
+// performance.now() where the worklet scope has it, else Date.now() (coarse, but summed over ~20 ms).
+const clock = globalThis.performance?.now ? () => globalThis.performance.now() : () => Date.now();
+
 class AcidEngineProcessor extends AudioWorkletProcessor {
   constructor(){
     super();
-    this.x = null; this.pending = []; this.blocks = 0; this.steps = [];
+    this.x = null; this.pending = []; this.blocks = 0; this.steps = []; this.busy = 0; this.span = 0;
     this.lastCount = 0; this.ring = new Float32Array(SCOPE*2); this.ringPos = 0; this.active = false;
     this.port.onmessage = e => this.x ? this.handle(e.data) : this.queue(e.data);
   }
@@ -44,6 +47,7 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
         break;
       }
       case "step": x.ae_set_step(m.i, m.n, m.g, m.a, m.s); x.ae_set_step_x?.(m.i, m.p ?? 100, m.r ?? 1, m.m ?? 0); break;
+      case "expr": x.ae_note_expr?.(m.m, m.k, m.v); break;  // phase 9: per-note bend / pressure / slide
       case "note": m.on ? x.ae_note_on(m.m) : x.ae_note_off(m.m); this.active = true; break;
       case "play": x.ae_play(); this.active = true; break;
       case "stop": x.ae_stop(); break;
@@ -61,7 +65,9 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
     const out = outputs[0];
     if (!this.x || !out.length) return true;
     const n = out[0].length, x = this.x;
+    const t0 = clock();
     x.ae_process(n);
+    this.busy += clock() - t0; this.span += n;  // phase 9: CPU = render time / audio time
     const buf = new Float32Array(x.memory.buffer, x.ae_buffer(), n);
     // phase 7: stereo after the effects (older builds give the left channel only)
     const bufR = x.ae_buffer_r ? new Float32Array(x.memory.buffer, x.ae_buffer_r(), n) : buf;
@@ -74,8 +80,8 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
       this.blocks = 0;
       const scope = new Float32Array(SCOPE*2);
       scope.set(this.ring.subarray(this.ringPos)); scope.set(this.ring.subarray(0, this.ringPos), this.ring.length-this.ringPos);
-      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), fc2:x.ae_cutoff2?.() ?? 0, mod:x.ae_mod ? [x.ae_mod(0), x.ae_mod(1), x.ae_mod(2), x.ae_mod(3)] : null, voices:x.ae_voices?.() ?? 0, steps:this.steps, scope}, [scope.buffer]);
-      this.steps = [];
+      this.port.postMessage({type:"tele", fc:x.ae_cutoff(), fc2:x.ae_cutoff2?.() ?? 0, mod:x.ae_mod ? [x.ae_mod(0), x.ae_mod(1), x.ae_mod(2), x.ae_mod(3)] : null, voices:x.ae_voices?.() ?? 0, cpu: this.busy / (this.span / sampleRate * 1000), steps:this.steps, scope}, [scope.buffer]);
+      this.steps = []; this.busy = 0; this.span = 0;
     }
     return true;
   }

@@ -18,7 +18,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 7;
+const LIVE = engine instanceof StandInEngine ? 0 : 9;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -163,6 +163,7 @@ const MODULES = [
   {id:"ins1",   title:"Insert 1", kind:"stripes", pair:["pink","yellow"]},
   {id:"ins2",   title:"Insert 2", kind:"check",   pair:["red","sky"]},
   {id:"send",   title:"Send",   kind:"rings",   pair:["blue","pink"]},
+  {id:"mpe",    title:"Expression", kind:"sine",  pair:["green","pink"]},
 ];
 function moduleHead(el, kind, pair, seed){
   const t = makeTile({x:0,y:0,w:420,h:44}, kind, pair, "sky", seed);
@@ -509,13 +510,75 @@ $("#mutate").addEventListener("click", mutate);
 $("#clear").addEventListener("click", () => { state.pattern = emptyPattern(); commitPattern(); });
 $("#presetName").addEventListener("input", e => { state.name = e.target.value.slice(0,40); engine.setName?.(state.name); persist(); });
 
+/* ---------- preset browser (phase 9) ---------- */
+// The factory list with tags: search by name or words, filter by tags (all
+// chosen tags must match), favourites kept in localStorage, ◀ ▶ step through
+// what the filter shows. Clicking a preset loads it and leaves the browser
+// open, so you can audition one after another.
 const presetList = await (await fetch("../presets/index.json")).json();
-$("#presetSel").innerHTML = `<option value="">Presets…</option>` + presetList.map(p=>`<option value="${p.file}">${p.name}</option>`).join("");
+const FAV = "acid-engineer/favourites";
+const br = {q:"", tags:new Set(), fav:false, cur:-1, favs:new Set((() => { try { return JSON.parse(localStorage.getItem(FAV)) || []; } catch { return []; } })())};
+const TAGS = [...new Set(presetList.flatMap(p=>p.tags))].filter(t=>t!=="init");
+const TAG_ORDER = ["acid","bass","lead","pad","keys","pluck","fx","seq","poly","mpe"];
+TAGS.sort((a,b) => ((TAG_ORDER.indexOf(a)+1)||99) - ((TAG_ORDER.indexOf(b)+1)||99) || a.localeCompare(b));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const browser = $("#browser");
+browser.innerHTML = `<div class="brtop">
+    <label class="sr" for="brq">Search presets</label><input type="search" id="brq" placeholder="Search presets" autocomplete="off">
+    <button type="button" class="btn wh brfav" aria-pressed="false">★ Favourites</button>
+    <span class="mono brn" aria-live="polite"></span>
+    <button type="button" class="btn wh brclose">Close</button></div>
+  <div class="brtags" role="group" aria-label="Tags">${TAGS.map(t=>`<button type="button" data-tag="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
+  <ul class="brlist"></ul>`;
+const brList = browser.querySelector(".brlist");
+const shown = () => presetList.filter(p => {
+  if (br.fav && !br.favs.has(p.file)) return false;
+  for (const t of br.tags) if (!p.tags.includes(t)) return false;
+  const q = br.q.trim().toLowerCase();
+  return !q || (p.name+" "+p.about+" "+p.tags.join(" ")).toLowerCase().includes(q);
+});
+function renderBrowser(){
+  const list = shown();
+  browser.querySelector(".brn").textContent = `${list.length} of ${presetList.length}`;
+  brList.innerHTML = list.map(p => `<li><button type="button" class="brp" data-file="${p.file}" aria-current="${presetList.indexOf(p)===br.cur}">
+      <b>${esc(p.name)}</b><span class="mono">${p.tags.map(esc).join(" · ")}</span><span class="about">${esc(p.about)}</span></button>
+    <button type="button" class="brstar" data-file="${p.file}" aria-pressed="${br.favs.has(p.file)}" aria-label="Favourite ${esc(p.name)}">★</button></li>`).join("")
+    || `<li class="mono empty">No preset matches.</li>`;
+}
 async function loadPresetFile(file){
   const o = await (await fetch("../presets/"+file)).json();
-  applyPreset(o); status(`Loaded preset “${state.name}”.`);
+  applyPreset(o); br.cur = presetList.findIndex(p=>p.file===file);
+  status(`Loaded preset “${state.name}”${o.about ? ": "+o.about : "."}`);
+  if (!browser.hidden) renderBrowser();
 }
-$("#presetSel").addEventListener("change", async e => { if (e.target.value){ await loadPresetFile(e.target.value); e.target.value=""; } });
+function openBrowser(open){
+  browser.hidden = !open; $("#browse").setAttribute("aria-expanded", String(open));
+  if (open){ renderBrowser(); browser.querySelector("#brq").focus(); } else $("#browse").focus();
+}
+$("#browse").addEventListener("click", () => openBrowser(browser.hidden));
+browser.querySelector(".brclose").addEventListener("click", () => openBrowser(false));
+browser.addEventListener("keydown", e => { if (e.key==="Escape"){ e.stopPropagation(); openBrowser(false); } });
+browser.querySelector("#brq").addEventListener("input", e => { br.q = e.target.value; renderBrowser(); });
+browser.querySelector(".brfav").addEventListener("click", e => { br.fav = !br.fav; e.currentTarget.setAttribute("aria-pressed", String(br.fav)); renderBrowser(); });
+browser.querySelector(".brtags").addEventListener("click", e => {
+  const b = e.target.closest("[data-tag]"); if (!b) return;
+  const t = b.dataset.tag; br.tags.has(t) ? br.tags.delete(t) : br.tags.add(t);
+  b.setAttribute("aria-pressed", String(br.tags.has(t))); renderBrowser();
+});
+brList.addEventListener("click", e => {
+  const star = e.target.closest(".brstar");
+  if (star){ const f = star.dataset.file; br.favs.has(f) ? br.favs.delete(f) : br.favs.add(f);
+    try { localStorage.setItem(FAV, JSON.stringify([...br.favs])); } catch {}
+    star.setAttribute("aria-pressed", String(br.favs.has(f))); if (br.fav) renderBrowser(); return; }
+  const b = e.target.closest(".brp"); if (b) loadPresetFile(b.dataset.file);
+});
+function stepPreset(d){
+  const list = shown(); if (!list.length) return;
+  const at = list.findIndex(p => presetList.indexOf(p) === br.cur);
+  loadPresetFile(list[(at < 0 ? (d > 0 ? 0 : list.length-1) : (at + d + list.length) % list.length)].file);
+}
+$("#prevPreset").addEventListener("click", () => stepPreset(-1));
+$("#nextPreset").addEventListener("click", () => stepPreset(1));
 $("#save").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(snapshot(), null, 1)], {type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -550,7 +613,7 @@ const LOW = 36, HIGH = 60, keyEls = new Map();
 })();
 let notesPlayed = 0;
 const keysDown = new Set();
-function keyOn(m){ notesPlayed++; keysDown.add(m); keyEls.get(m)?.classList.add("down"); engine.noteOn(m); }
+function keyOn(m){ notesPlayed++; keysDown.add(m); keyEls.get(m)?.classList.add("down"); return engine.noteOn(m); }
 function keyOff(m){ keysDown.delete(m); keyEls.get(m)?.classList.remove("down"); engine.noteOff(m); }
 const KEYMAP = "awsedftgyhujk";
 let octave = 36;
@@ -568,6 +631,51 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => { const k=e.key.toLowerCase(); const m=typed.get(k); if (m!==undefined){ typed.delete(k); keyOff(m); } });
 addEventListener("blur", () => { for (const m of typed.values()) keyOff(m); typed.clear(); });
+
+/* ---------- Web MIDI and MPE (phase 9) ---------- */
+// In the browser a MIDI keyboard plays through Web MIDI; the plugin gets MIDI
+// from the host instead. The same rules as the plugin: "normal" mode bends
+// every note ±2 st from any channel; "mpe" mode makes channel 1 the master
+// (±2 st on every note) and channels 2–16 per-note, with mpe.bend semitones.
+if (!inPlugin && engine.expression && navigator.requestMIDIAccess){
+  const ch = {bend:new Float32Array(16), press:new Float32Array(16), slide:new Float32Array(16).fill(.5)};
+  const noteCh = new Map();   // midi note -> channel
+  const mpe = () => state.v["mpe.mode"] === "mpe";
+  const send = (note, c) => {
+    const member = mpe() && c > 0;
+    engine.expression(note, 0, (member ? state.v["mpe.bend"] : 2) * ch.bend[c] + (member ? 2 * ch.bend[0] : 0));
+    engine.expression(note, 1, ch.press[c]);
+    engine.expression(note, 2, ch.slide[c]);
+  };
+  const express = c => { for (const [note, nc] of noteCh) if (!mpe() || nc === c || c === 0) send(note, mpe() ? nc : c); };
+  const onMsg = e => {
+    const [s, d1 = 0, d2 = 0] = e.data, type = s & 0xf0, c = s & 0x0f;
+    if (type === 0x90 && d2 > 0){ noteCh.set(d1, c); Promise.resolve(keyOn(d1)).then(() => send(d1, c)); }  // after the note, which resets them
+    else if (type === 0x80 || type === 0x90){ keyOff(d1); noteCh.delete(d1); }
+    else if (type === 0xe0){ ch.bend[c] = ((d2 << 7 | d1) - 8192) / 8192; express(c); }
+    else if (type === 0xd0){ ch.press[c] = d1 / 127; express(c); }
+    else if (type === 0xa0) engine.expression(d1, 1, d2 / 127);
+    else if (type === 0xb0 && d1 === 74){ ch.slide[c] = d2 / 127; express(c); }
+    else if (type === 0xb0 && (d1 === 123 || d1 === 120)){ for (const m of [...keysDown]) keyOff(m); noteCh.clear(); }
+  };
+  const box = document.createElement("div"); box.className = "midibox";
+  box.innerHTML = `<button type="button" class="btn wh">Connect MIDI</button><span class="mono"></span>`;
+  document.querySelector('section[aria-label="Expression"] .mb').appendChild(box);
+  const label = box.querySelector("span");
+  box.querySelector("button").addEventListener("click", async e => {
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const hook = () => { let n = 0; access.inputs.forEach(i => { i.onmidimessage = onMsg; n++; });
+        label.textContent = n ? `${n} input${n>1?"s":""}: ${[...access.inputs.values()].map(i=>i.name).join(", ")}` : "No MIDI input found"; };
+      hook(); access.onstatechange = hook; e.target.disabled = true; e.target.textContent = "MIDI on";
+    } catch (err){ label.textContent = "MIDI not allowed"; }
+  });
+}
+let cpuT = 0;
+function showCpu(t){
+  if (!engine.cpu || t - cpuT < 500) return;
+  cpuT = t; $("#cpu").textContent = `CPU ${(100*engine.cpu()).toFixed(1)}%`;
+}
 
 /* ---------- start: last session, else the Squelch preset ---------- */
 const liveFaces = [...document.querySelectorAll(".face.live")];
@@ -597,6 +705,7 @@ viewSeg.querySelectorAll("button").forEach(b => b.addEventListener("click", () =
 let last=performance.now(), beats=0;
 function frame(t){
   const dt=Math.min(.1,(t-last)/1000); last=t;
+  showCpu(t);
   beats += engine.playing ? dt*state.v["seq.tempo"]/60 : (reduceMotion ? 0 : dt*.18);
   for (const q of engine.poll()){
     stepEls.forEach((s,j)=>s.led.classList.toggle("now", j===q.i));

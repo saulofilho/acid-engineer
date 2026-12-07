@@ -249,3 +249,26 @@ body.mxarmed .knob.mxdest{outline:3px dashed #F71B9C;outline-offset:2px;cursor:c
 .wt3d{flex-basis:100%;width:100%;height:auto;border:var(--b3) solid var(--line);background:#0C0F0A}
 .viewseg{flex-basis:100%;align-items:flex-start}
 .mx .chip{box-shadow:inset 0 -6px 0 var(--c)}
+
+/* phase 9: preset browser, MIDI box */
+.browser{border:var(--b3) solid var(--line);background:var(--panel);color:var(--on-panel);padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.browser[hidden]{display:none}
+.brtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.brtop input[type=search]{font:700 calc(14px*var(--mz)) var(--mono);border:var(--b3) solid var(--line);padding:7px 8px;background:var(--panel2);color:var(--on-panel2);flex:1 1 200px;min-width:0}
+.brtop .brn{margin-left:auto}
+.brfav[aria-pressed="true"],.brstar[aria-pressed="true"]{background:var(--yellow);color:var(--ink)}
+.brtags{display:flex;flex-wrap:wrap;gap:4px}
+.brtags button{font:700 calc(12px*var(--mz)) var(--mono);text-transform:uppercase;background:var(--panel2);color:var(--on-panel2);border:var(--b3) solid var(--line);padding:4px 8px;cursor:pointer}
+.brtags button[aria-pressed="true"]{background:var(--pink);color:var(--ink)}
+.brlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:360px;overflow:auto}
+.brlist li{display:flex;gap:0}
+.brlist .empty{padding:8px}
+.brp{flex:1;text-align:left;display:flex;flex-direction:column;gap:2px;background:var(--panel2);color:var(--on-panel2);border:var(--b3) solid var(--line);padding:6px 8px;cursor:pointer;font:inherit}
+.brp b{font:800 calc(15px*var(--dz)) var(--display);font-stretch:80%;text-transform:var(--case)}
+.brp .mono{font-size:calc(11px*var(--mz));opacity:.8}
+.brp .about{font-size:12px;opacity:.85}
+.brp[aria-current="true"]{background:var(--yellow);color:var(--ink)}
+.brp:hover,.brp:focus-visible{outline:var(--b3) solid var(--pink);outline-offset:-3px}
+.brstar{border:var(--b3) solid var(--line);border-left:0;background:var(--panel2);color:var(--on-panel2);padding:0 8px;cursor:pointer;font-size:16px}
+.midibox{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.midibox span{max-width:220px;text-align:center}

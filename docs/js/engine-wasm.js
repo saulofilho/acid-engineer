@@ -27,7 +27,7 @@ export class WasmEngine {
     this.node = new AudioWorkletNode(ctx, "acid-engineer", {numberOfInputs:0, outputChannelCount:[2]});
     this.node.port.onmessage = e => {
       const m = e.data;
-      if (m.type === "tele"){ this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices; this.scopeBuf = m.scope; this.events.push(...m.steps); }
+      if (m.type === "tele"){ this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices; if (isFinite(m.cpu)) this.cpuNow = this.cpuNow == null ? m.cpu : this.cpuNow + .1*(m.cpu - this.cpuNow); this.scopeBuf = m.scope; this.events.push(...m.steps); }
       else if (m.type === "soundInfo" && m.id === this.soundId) this.onSoundInfo?.(m.info);
       else if (m.type === "table"){ const r = this.tableWait?.[m.t]; if (r){ delete this.tableWait[m.t]; r(m.data); } }
     };
@@ -61,6 +61,8 @@ export class WasmEngine {
 
   async noteOn(midi){ await this.ensure(); this.held.add(midi); this._post({type:"note", on:true, m:midi}); }
   noteOff(midi){ this.held.delete(midi); this._post({type:"note", on:false, m:midi}); }
+  expression(midi, kind, value){ this._post({type:"expr", m:midi, k:kind, v:value}); }  // phase 9: 0 bend st, 1 pressure, 2 slide
+  cpu(){ return this.cpuNow ?? 0; }
   async play(){ await this.ensure(); if (this.playing) return; this.playing = true; this._post({type:"play"}); }
   stop(){ if (!this.playing) return; this.playing = false; this._post({type:"stop"}); this.events.length = 0; }
 

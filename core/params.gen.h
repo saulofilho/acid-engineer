@@ -104,6 +104,10 @@ enum Param : int {
     kArpRate,
     kArpOctaves,
     kArpGate,
+    kMpeMode,
+    kMpeBend,
+    kMpePressure,
+    kMpeTimbre,
     kParamCount
 };
 
@@ -199,6 +203,10 @@ inline constexpr ParamInfo kParams[kParamCount] = {
     {"arp.rate", "Arp rate", "1/8|1/16|1/32", 0.0f, 2.0f, 1.0f, false, 6},
     {"arp.octaves", "Octaves", "", 1.0f, 3.0f, 1.0f, false, 6},
     {"arp.gate", "Arp gate", "", 0.1f, 1.0f, 0.5f, false, 6},
+    {"mpe.mode", "MIDI", "normal|mpe", 0.0f, 1.0f, 0.0f, false, 9},
+    {"mpe.bend", "Bend", "", 1.0f, 48.0f, 48.0f, false, 9},
+    {"mpe.pressure", "Pressure", "", -1.0f, 1.0f, 0.5f, false, 9},
+    {"mpe.timbre", "Slide", "", -1.0f, 1.0f, 0.5f, false, 9},
 };
 
 }  // namespace ae

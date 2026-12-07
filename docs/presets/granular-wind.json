@@ -1,0 +1,129 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Granular Wind",
+ "tags": [
+  "fx",
+  "granular",
+  "lfo"
+ ],
+ "about": "Grains with a random LFO on position.",
+ "params": {
+  "osc.level": 0,
+  "oscb.engine": "granular",
+  "oscb.level": 0.9,
+  "oscb.shape": 0.9,
+  "filter.model": "bp",
+  "filter.cutoff": 1200,
+  "filter.res": 8,
+  "filter.env": 0,
+  "mod.rate": 4,
+  "mod.depth": 0.6,
+  "mod.shape": "random",
+  "mod.dest": "morph",
+  "amp.attack": 0.6,
+  "amp.release": 2,
+  "send.level": 0.4,
+  "send.a": 0.9,
+  "send.b": 0.8,
+  "seq.tempo": 70
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

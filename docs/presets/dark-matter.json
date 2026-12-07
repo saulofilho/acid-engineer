@@ -1,0 +1,131 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Dark Matter",
+ "tags": [
+  "pad",
+  "poly",
+  "dark",
+  "comb"
+ ],
+ "about": "Filter 2 comb in parallel: a ringing undertone.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.attack": 0.8,
+  "amp.decay": 1,
+  "amp.sustain": 0.8,
+  "amp.release": 1.5,
+  "filter.env": 0,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "send.type": "reverb",
+  "send.level": 0.35,
+  "send.a": 0.85,
+  "send.b": 0.7,
+  "seq.tempo": 80,
+  "amp.volume": 0.55,
+  "filter.cutoff": 500,
+  "filter2.type": "comb",
+  "filter2.cutoff": 110,
+  "filter2.res": 18,
+  "filter2.routing": "parallel"
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

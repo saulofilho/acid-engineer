@@ -54,6 +54,7 @@ struct Shared {
     float pitchMul = 1.f; // LFO on pitch: a frequency ratio
     // Phase 5b: the mod envelope (per voice): attack, decay (s), amount -1..1, destination
     float menvA = .01f, menvD = .4f;
+    float xPressAmt = .5f, xTimbreAmt = .5f;   // phase 9: what pressure and timbre move (cutoff, Osc B morph)
     float envTo[6] = {};  // phase 5c: the envelope's amount per destination (its own route plus matrix routes)
     OscbShared ob;        // Osc B
 };
@@ -75,6 +76,9 @@ public:
     float modEnvNow() const { return menv_; }
 
     int midi = -1;          // key that owns it (poly), -1 for none
+    // Phase 9: per-note expression (MPE): bend in semitones, pressure 0..1, timbre offset -0.5..0.5.
+    // All zero for a note without expression, so the sound is unchanged.
+    float xBend = 0.f, xPress = 0.f, xTimbre = 0.f;
     uint32_t order = 0;     // start order, for stealing the oldest
 
 private:
@@ -126,6 +130,10 @@ public:
     void noteOn(int midi);
     void noteOff(int midi);
     void allNotesOff();
+    // Phase 9: expression for the note that holds midi: kind 0 = bend (semitones),
+    // 1 = pressure (0..1), 2 = timbre (0..1, 0.5 = none). The plugin and Web MIDI
+    // turn MPE messages into these.
+    void noteExpression(int midi, int kind, float value);
     void play();
     void stop();
     bool playing() const { return playing_; }

@@ -1,0 +1,135 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Ice Field",
+ "tags": [
+  "pad",
+  "poly",
+  "notch",
+  "lfo"
+ ],
+ "about": "Notch swept slowly through a bright pad.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.attack": 0.8,
+  "amp.decay": 1,
+  "amp.sustain": 0.8,
+  "amp.release": 1.5,
+  "filter.env": 0,
+  "filter.res": 8,
+  "amp.drive": 0.1,
+  "send.type": "reverb",
+  "send.level": 0.35,
+  "send.a": 0.85,
+  "send.b": 0.7,
+  "seq.tempo": 80,
+  "amp.volume": 0.55,
+  "filter.model": "notch",
+  "filter.cutoff": 900,
+  "mod.rate": 0.09,
+  "mod.depth": 0.7,
+  "mod.shape": "triangle",
+  "oscb.engine": "wavetable",
+  "oscb.table": "sync",
+  "oscb.level": 0.4,
+  "oscb.morph": 0.2
+ },
+ "pattern": [
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 1
+  },
+  {
+   "n": 0,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}

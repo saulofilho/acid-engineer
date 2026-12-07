@@ -315,6 +315,18 @@
       <div class="card demo" data-demo="spectrum"></div>
     </div>
   </section>
+
+  <section class="hsec" id="mpe" aria-labelledby="h-mpe">
+    <div class="sechead"><span class="no">24</span><h2 id="h-mpe">One hand per note: MPE</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>Plain MIDI has one pitch wheel and one pressure value per channel, and a keyboard sends every note on the same channel: bend the wheel and the whole chord bends. <b>MPE</b> (MIDI Polyphonic Expression) gives each held note a channel of its own, so each finger can bend, press and slide its own note.</p>
+        <p>The synth keeps a little state per voice: its <b>bend</b> in semitones (up to ±48 on member channels, ±2 from the master channel on all of them), its <b>pressure</b>, which opens that voice's cutoff, and its <b>slide</b> (CC 74), which moves Osc B's morph. A note with no expression is exactly the sound it was before.</p>
+        <p class="mono small">In the core: Engine::noteExpression(note, kind, value); bend × 2^(st/12) on the voice's pitch, pressure × 2^(3 · amount · p) on its cutoff, slide ± amount on its morph.</p>
+      </div>
+      <div class="card demo" data-demo="mpe"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

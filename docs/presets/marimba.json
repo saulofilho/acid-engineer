@@ -1,0 +1,127 @@
+{
+ "format": "acid-engineer-preset",
+ "version": 1,
+ "name": "Marimba",
+ "tags": [
+  "keys",
+  "modal",
+  "poly",
+  "pluck"
+ ],
+ "about": "Modal bars, struck harder on accents.",
+ "params": {
+  "voice.mode": "poly",
+  "amp.decay": 0.6,
+  "amp.sustain": 0,
+  "amp.release": 0.4,
+  "filter.env": 0,
+  "filter.decay": 0.3,
+  "filter.res": 4,
+  "amp.drive": 0.1,
+  "osc.level": 0,
+  "oscb.engine": "modal",
+  "oscb.level": 0.9,
+  "oscb.morph": 0.5,
+  "oscb.shape": 0.35,
+  "filter.cutoff": 3000,
+  "seq.tempo": 110
+ },
+ "pattern": [
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 15,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 12,
+   "g": 1,
+   "a": 1,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 17,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 22,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 19,
+   "g": 1,
+   "a": 0,
+   "s": 0
+  },
+  {
+   "n": 0,
+   "g": 0,
+   "a": 0,
+   "s": 0
+  }
+ ]
+}
