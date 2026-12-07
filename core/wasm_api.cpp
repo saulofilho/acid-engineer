@@ -23,6 +23,7 @@ float* ae_buffer() { return g_buffer; }
 void ae_process(int n) { g_engine.process(g_buffer, n > 1024 ? 1024 : n); }
 float ae_cutoff() { return g_engine.cutoffNow(); }
 float ae_cutoff2() { return g_engine.cutoff2Now(); }
+float ae_mod(int i) { return g_engine.modNow(i); }  // phase 5b: LFO 1, LFO 2, mod envelope
 unsigned ae_step_count() { return g_engine.stepCount(); }
 int ae_last_step() { return g_engine.lastStep(); }
 int ae_last_accent() { return g_engine.lastAccent() ? 1 : 0; }

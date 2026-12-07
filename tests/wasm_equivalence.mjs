@@ -91,6 +91,7 @@ x.ae_sound_build(0);
   squelch.forEach(([n,g,a,s], i) => x.ae_set_step(i, n, g, a, s));
   set("mod.dest", 0); set("mod.shape", 1); set("mod.rate", .5); set("mod.depth", .6);
   set("mod2.dest", 4); set("mod2.shape", 4); set("mod2.rate", 8); set("mod2.depth", .1);
+  set("menv.dest", 1); set("menv.amount", .8); set("menv.decay", .2);
   x.ae_process(64); x.ae_play();
   const n = SR*2, out = new Float32Array(n);
   for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }

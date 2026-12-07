@@ -48,6 +48,9 @@ struct Shared {
     float attack = .003f, decay = .3f, sustain = 1.f, release = .036f;
     float levelA = 1.f;   // Osc A into the filter (osc.level / 0.8, so the default is 1)
     float pitchMul = 1.f; // LFO on pitch: a frequency ratio
+    // Phase 5b: the mod envelope (per voice): attack, decay (s), amount -1..1, destination
+    float menvA = .01f, menvD = .4f, menvAmt = 0.f;
+    int menvDest = 3;
     OscbShared ob;        // Osc B
 };
 
@@ -65,6 +68,7 @@ public:
     bool releasing() const { return stage_ == kRelease; }
     float cutoffNow() const { return fc_; }
     float cutoff2Now() const { return fc2_; }
+    float modEnvNow() const { return menv_; }
 
     int midi = -1;          // key that owns it (poly), -1 for none
     uint32_t order = 0;     // start order, for stealing the oldest
@@ -94,6 +98,10 @@ private:
     Filter f1_, f2_;
     Halfband up_[2], down_[2];  // 2x stages: [0] base <-> 2x, [1] 2x <-> 4x
     int os_ = 1;
+
+    // phase 5b: mod envelope (attack then decay, from the note's start) and what it moves
+    float menv_ = 0.f, pmul_ = 1.f, ampG_ = 1.f, ampT_ = 1.f;
+    OscbShared ob_;   // Osc B's settings with the envelope applied, refreshed at control rate
 };
 
 class Engine {
@@ -135,7 +143,10 @@ private:
     void startStep();
     void smooth(bool jump);
     bool poly() const { return p_[kVoiceMode] >= .5f; }
-    void stepLfos();   // phase 5a: advance both LFOs one control block, apply them to g_
+    void stepLfos();
+public:
+    float modNow(int i) const { return i < 2 ? lfo_[i].value : v_[lastVoice_].modEnvNow(); }  // UI rings: LFO 1, LFO 2, env
+private:   // phase 5a: advance both LFOs one control block, apply them to g_
 
     float p_[kParamCount] = {};
     Step pattern_[kSteps] = {};

@@ -611,6 +611,63 @@ demo("routing", {
   },
 });
 
+/* ---------- phase 5: modulation (Engine::stepLfos, Voice::updateFilter) ---------- */
+const LFO_SHAPES = ["sine","triangle","saw","square","random"];
+const lfoAt = (sh, ph, seed) => sh==="triangle" ? (ph<.5 ? 4*ph-1 : 3-4*ph) : sh==="saw" ? 1-2*ph : sh==="square" ? (ph<.5?1:-1)
+  : sh==="random" ? (rng(seed)()*2-1) : Math.sin(2*Math.PI*ph);
+demo("lfo", {
+  tour: "lfo",
+  controls: [{id:"sh", label:"Shape", choices:LFO_SHAPES, value:"sine"},
+             {id:"r", label:"Rate", min:.1, max:8, step:.01, value:1, log:true, fmt:v=>(+v).toFixed(2)+" Hz"},
+             {id:"d", label:"Depth", min:0, max:1, step:.01, value:.5, fmt:v=>(+v).toFixed(2)}],
+  params: s => ({"mod.shape":s.sh, "mod.rate":s.r, "mod.depth":s.d, "mod.dest":"cutoff", "filter.cutoff":600, "filter.res":14, "filter.env":.2}),
+  listen: s => loopFor(squelch.pattern, 128, 2)(),
+  draw: s => {
+    // Two seconds of the LFO turning the cutoff (log axis, 50 Hz .. 16 kHz).
+    const x0 = 10, x1 = 410, y0 = 14, y1 = 190, T = 2, base = 600;
+    const yOf = f => y1 - (y1-y0)*Math.log(f/50)/Math.log(16000/50);
+    const pts = [];
+    for (let i = 0; i <= 400; i++){
+      const t = i/400*T, cyc = t*s.r, ph = cyc - Math.floor(cyc);
+      pts.push([x0 + (x1-x0)*i/400, yOf(Math.min(16000, base*2**(3*s.d*lfoAt(s.sh, ph, Math.floor(cyc)+7))))]);
+    }
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
+      <line x1="${x0}" y1="${f1(yOf(base))}" x2="${x1}" y2="${f1(yOf(base))}" stroke="${C.ink}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="5 4"/>
+      ${path(pts, C.pink, 4)}<text x="${x0}" y="208" class="ax">CUTOFF OVER 2 S · DASHED: THE KNOB, 600 HZ</text>`,
+      H, `A ${s.sh} LFO at ${(+s.r).toFixed(2)} Hz moving the cutoff`);
+  },
+});
+demo("menv", {
+  tour: "menv",
+  controls: [{id:"a", label:"Attack", min:.001, max:1, value:.05, log:true, fmt:v=>v<.1?(v*1000).toFixed(0)+" ms":(+v).toFixed(2)+" s"},
+             {id:"dc", label:"Decay", min:.02, max:2, value:.4, log:true, fmt:v=>v<.1?(v*1000).toFixed(0)+" ms":(+v).toFixed(2)+" s"},
+             {id:"amt", label:"Amount", min:-1, max:1, step:.01, value:.8, fmt:v=>(+v).toFixed(2)}],
+  params: s => ({"menv.attack":s.a, "menv.decay":s.dc, "menv.amount":s.amt, "menv.dest":"cutoff", "filter.cutoff":500, "filter.res":12, "filter.env":0, "voice.mode":"poly"}),
+  listen: async () => {
+    chordT.forEach(clearTimeout);
+    await engine.noteOn(CHORD[0]);
+    chordT = [setTimeout(()=>engine.noteOn(CHORD[1]), 300), setTimeout(()=>engine.noteOn(CHORD[2]), 600),
+              setTimeout(()=>CHORD.forEach(m=>engine.noteOff(m)), 1800)];
+    return 2.3;
+  },
+  draw: s => {
+    // Three notes of a chord started 0.3 s apart: each voice's envelope from its own start.
+    const x0 = 10, x1 = 410, y0 = 14, y1 = 180, T = 2;
+    const env = t => t < 0 ? 0 : t < s.a ? t/s.a : Math.exp(-(t-s.a)*3/s.dc);
+    const ym = y => (y0+y1)/2 - (y1-y0)/2*y;
+    const cols = [C.pink, C.violet, C.orange];
+    let lines = "";
+    [0, .3, .6].forEach((t0, k) => {
+      const pts = []; for (let i = 0; i <= 300; i++){ const t = i/300*T; pts.push([x0+(x1-x0)*i/300, ym(s.amt*env(t-t0))]); }
+      lines += path(pts, cols[k], 4) + `<line x1="${f1(x0+(x1-x0)*t0/T)}" y1="${y1}" x2="${f1(x0+(x1-x0)*t0/T)}" y2="${y1+8}" stroke="${C.ink}" stroke-width="3"/>`;
+    });
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>
+      <line x1="${x0}" y1="${f1(ym(0))}" x2="${x1}" y2="${f1(ym(0))}" stroke="${C.ink}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="5 4"/>
+      ${lines}<text x="${x0}" y="206" class="ax">3 NOTES, 0.3 S APART · TICKS: NOTE STARTS</text>`,
+      H, `Mod envelopes of three notes, attack ${(+s.a).toFixed(3)} s, decay ${(+s.dc).toFixed(2)} s`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

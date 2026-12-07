@@ -76,6 +76,7 @@ private:
     std::array<float, 8192> scopeData_{};
     std::array<float, 2048> scopeView_{};  // message thread: most recent samples
     std::atomic<float> cutoff_{420.f}, cutoff2_{1200.f};
+    std::atomic<float> mod_[3] = {};
     std::atomic<int> voices_{0};
     uint32_t lastStepCount_ = 0;
 

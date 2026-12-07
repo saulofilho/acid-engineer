@@ -490,7 +490,43 @@ int main() {
             for (int i = 0; i < 16; ++i) o.setStep(i, ae::Step{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0});
             o.setParam(ae::kModDest, 0.f); o.setParam(ae::kModShape, 1.f); o.setParam(ae::kModRate, .5f); o.setParam(ae::kModDepth, .6f);
             o.setParam(ae::kMod2Dest, 4.f); o.setParam(ae::kMod2Shape, 4.f); o.setParam(ae::kMod2Rate, 8.f); o.setParam(ae::kMod2Depth, .1f);
+            o.setParam(ae::kMenvDest, 1.f); o.setParam(ae::kMenvAmount, .8f); o.setParam(ae::kMenvDecay, .2f);
             render(o, 64); o.play(); writeWav("out/lfo.wav", render(o, size_t(sr * 2)), sr);
+        }
+    }
+
+    // 40-41. Phase 5b: the mod envelope (per voice).
+    {
+        auto menv = [&](float dest, float amount, float attack, float decay) {
+            Engine o; o.init(sr);
+            o.setParam(ae::kFilterCutoff, 400.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+            o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f);
+            o.setParam(ae::kMenvDest, dest); o.setParam(ae::kMenvAmount, amount);
+            o.setParam(ae::kMenvAttack, attack); o.setParam(ae::kMenvDecay, decay);
+            render(o, 9600); return o; };
+        {
+            Engine o = menv(0, 1.f, .05f, .3f);
+            o.noteOn(45);
+            render(o, 32); const float start = o.cutoffNow();
+            float top = 0.f; for (int b = 0; b < 30; ++b) { render(o, 160); top = std::fmax(top, o.cutoffNow()); }
+            render(o, size_t(sr)); const float late = o.cutoffNow();
+            CHECK(start < 700.f && top > 2800.f && late < 450.f,
+                  "mod env to cutoff: %.0f Hz at the note, up to %.0f after the attack, back to %.0f", start, top, late);
+        }
+        {
+            Engine o = menv(5, -1.f, .001f, .5f);  // amp, negative: silent at the note, swells back
+            o.noteOn(45);
+            auto x = render(o, size_t(sr * 1.5));
+            const double early = rmsOf(x, 480, 2400), late = rmsOf(x, size_t(sr * 1.3), size_t(sr * 1.45));
+            CHECK(early < late * .2, "mod env to amp, amount -1: quiet at the note (%.4f), full later (%.3f)", early, late);
+        }
+        {
+            Engine o = menv(4, .25f, .001f, .2f);  // pitch: +3 semitones falling back (a drum-like blip)
+            o.setParam(ae::kFilterCutoff, 3000.f);
+            o.noteOn(45);
+            float m0 = 0.f; render(o, 64); m0 = o.modNow(2);
+            render(o, size_t(sr)); const float m1 = o.modNow(2);
+            CHECK(m0 > .9f && m1 < .01f, "mod env shape: %.2f at the note, %.3f after a second", m0, m1);
         }
     }
 

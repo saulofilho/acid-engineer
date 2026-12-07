@@ -14,6 +14,7 @@
 //   poll()                 sequencer events that are now audible: [{i, acc}]
 //   cutoffNow()            current filter cutoff in Hz (for the face)
 //   cutoff2Now()           Filter 2's cutoff (phase 4; optional)
+//   modNow(i)              LFO 1, LFO 2 (-1..1) and the mod envelope (0..1) of the last voice (phase 5b; optional)
 //   scope(Float32Array)    fills the buffer with recent output; false if silent
 //
 // Only what the UI needs to be playable lives here. Real features go into the core.

@@ -243,6 +243,30 @@
       <div class="card demo" data-demo="routing"></div>
     </div>
   </section>
+
+  <section class="hsec" id="lfo" aria-labelledby="h-lfo">
+    <div class="sechead"><span class="no">18</span><h2 id="h-lfo">LFOs: knobs that move</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A <b>low-frequency oscillator</b> is an oscillator below hearing, from one cycle every 20 seconds to 20 a second. Its wave is not heard; it turns a knob. On the cutoff it sweeps, on pitch it is vibrato, on amp it is tremolo.</p>
+        <p>The shape is the movement: a sine glides, a square jumps between two settings, and <b>random</b> holds a new value each cycle (sample and hold).</p>
+        <p class="mono small">In the core: two LFOs for the whole synth, advanced every 16 samples (control rate). At depth 1 the cutoff moves 3 octaves each way: cutoff × 2^(3 · depth · lfo).</p>
+      </div>
+      <div class="card demo" data-demo="lfo"></div>
+    </div>
+  </section>
+
+  <section class="hsec" id="menv" aria-labelledby="h-menv">
+    <div class="sechead"><span class="no">19</span><h2 id="h-menv">An envelope for anything</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>An LFO runs on its own clock. An <b>envelope</b> starts again with every note, so every note gets the same gesture: up over the attack, then down over the decay.</p>
+        <p>Each voice has its own mod envelope. In a chord, a note played later starts its envelope later. That is the difference between <b>per-voice</b> modulation and the <b>global</b> LFOs, which move every voice together.</p>
+        <p class="mono small">In the core: linear attack, then exp(−3 t / decay); amount −1..1 times the same ranges as the LFOs.</p>
+      </div>
+      <div class="card demo" data-demo="menv"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

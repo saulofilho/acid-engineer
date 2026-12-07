@@ -166,7 +166,32 @@ export const CHAPTERS = [{
       text:"Drive bends the wave and makes new harmonics, some higher than the sample rate can hold. Those fold back as tones that are not in the note (aliasing). At 2x and 4x the filters and the drive run at a higher rate, then a steep filter removes what is too high before coming back down.",
       task:"Turn Drive above 0.8 and set Oversample to 4x.", done:a=>a.get("amp.drive")>.8 && a.get("filter.oversample")==="4x" },
     { id:"filters-end", at:"#rack", title:"That is phase 4",
-      text:"Two filters, eight types, three routings, and oversampling. For the classic acid sound again: Filter 1 on 2-pole or ladder, Filter 2 off, Drive back near 0.3." },
+      text:"Two filters, eight types, three routings, and oversampling. For the classic acid sound again: Filter 1 on 2-pole or ladder, Filter 2 off, Drive back near 0.3. Next chapter: modulation, knobs that move by themselves." },
+  ]}, {
+  id:"modulation", title:"Modulation", steps: [
+    { id:"lfo", at:P("mod.depth"), title:"An LFO",
+      text:"An LFO is an oscillator too slow to hear as a note: a few cycles a second. Instead of sound it gives a movement, here sent to the cutoff. The pink ring around the Cutoff knob shows where the LFO has taken it right now.",
+      task:"Press Play, then turn Depth above 0.4.", done:a=>a.get("mod.depth")>.4 && a.get("mod.dest")==="cutoff" },
+    { id:"lfo-rate", at:P("mod.rate"), title:"Slow and fast",
+      text:"Slow, it is a filter sweep over bars. Fast, it becomes a wobble, then a buzz in the tone. Rate is in cycles per second (Hz).",
+      task:"Turn LFO rate above 8 Hz, listen, then below 0.3 Hz.", done:(a,s)=>upDown(a,s,"mod.rate",8,.3) },
+    { id:"lfo-shape", at:P("mod.shape"), title:"The shape of the movement",
+      text:"Sine and triangle glide. Saw jumps up and falls. Square flips between two places. Random picks a new place every cycle, the old sample-and-hold sound.",
+      task:"Set Shape to random.", done:a=>a.get("mod.shape")==="random" },
+    { id:"vibrato", at:P("mod2.dest"), title:"Vibrato",
+      text:"LFO 2 is set up for pitch. A small depth at about 5 Hz is a singer's vibrato; a large one is a siren.",
+      task:"Set LFO 2 to pitch and turn Depth 2 between 0.02 and 0.15.", done:a=>a.get("mod2.dest")==="pitch" && a.get("mod2.depth")>=.02 && a.get("mod2.depth")<=.15 },
+    { id:"tremolo", at:P("mod2.dest"), title:"Tremolo",
+      text:"On amp the LFO moves the loudness instead. A square makes it chop on and off; the gain glides for a few milliseconds so it never clicks.",
+      task:"Set LFO 2 to amp with the square shape.", done:a=>a.get("mod2.dest")==="amp" && a.get("mod2.shape")==="square" },
+    { id:"menv", at:P("menv.amount"), title:"A mod envelope",
+      text:"An LFO runs on its own. An envelope starts with every note: up over Env attack, down over Env decay. Each voice has its own, so in a chord every note moves from its own start.",
+      task:"Set Env to cutoff and turn Env amount above 0.6.", done:a=>a.get("menv.dest")==="cutoff" && a.get("menv.amount")>.6 },
+    { id:"menv-neg", at:P("menv.amount"), title:"Upside down",
+      text:"A negative amount moves the other way. On amp, Env amount at -1 makes each note start silent and swell in, like a bowed string or a tape played backwards.",
+      task:"Set Env to amp and Env amount below -0.8.", done:a=>a.get("menv.dest")==="amp" && a.get("menv.amount")<-.8 },
+    { id:"mod-end", at:"#rack", title:"That is phase 5 so far",
+      text:"Two LFOs and a mod envelope, each moving one knob, and rings that show it. Set the Depths and Env amount back to 0 for the plain sound. Still to come in this phase: macros and dragging sources onto any knob." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

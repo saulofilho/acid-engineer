@@ -50,12 +50,45 @@ function arcD(n){
   const [x0,y0]=pt(a0), [x1,y1]=pt(a1);
   return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${f1(x1)} ${f1(y1)}`;
 }
+// Phase 5b: the ring outside a knob shows where modulation has taken it right now.
+function ringD(n0, n1){
+  if (n1 < n0) [n0, n1] = [n1, n0];
+  n0 = clamp01(n0); n1 = clamp01(n1);
+  if (n1 - n0 < .006) return "";
+  const r=48, pt=a=>[50+r*Math.cos((a-90)*Math.PI/180), 52+r*Math.sin((a-90)*Math.PI/180)];
+  const a0=-135+270*n0, a1=-135+270*n1, [x0,y0]=pt(a0), [x1,y1]=pt(a1);
+  return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${f1(x1)} ${f1(y1)}`;
+}
+// Destination -> the knob it moves, and the core's offset at full depth (see Engine::stepLfos).
+const MOD_KNOB = {cutoff:["filter.cutoff", (v,m)=>v*2**(3*m)], res:["filter.res", (v,m)=>v+12*m], cutoff2:["filter2.cutoff", (v,m)=>v*2**(3*m)],
+  morph:["oscb.morph", (v,m)=>v+.5*m], pitch:["osc.tune", (v,m)=>v+12*m], amp:["amp.volume", (v,m)=>v*m]};
+function drawRings(){
+  const v = state.v, sum = {};
+  const add = (dest, m) => { sum[dest] = (sum[dest] ?? 0) + m; };
+  for (const [k, pre] of [[0,"mod"],[1,"mod2"]]){
+    const d = v[pre+".depth"]; if (!(d > 0)) continue;
+    const x = engine.modNow?.(k) ?? 0, dest = v[pre+".dest"];
+    if (dest==="amp") sum.amp = (sum.amp ?? 1) * (1 - d*(.5-.5*x)); else add(dest, x*d);
+  }
+  const amt = v["menv.amount"];
+  if (amt){
+    const e = engine.modNow?.(2) ?? 0, dest = v["menv.dest"];
+    if (dest==="amp") sum.amp = (sum.amp ?? 1) * Math.max(0, 1 + amt*e - Math.max(0, amt)); else add(dest, amt*e);
+  }
+  for (const [dest, [id, apply]] of Object.entries(MOD_KNOB)){
+    const view = views.get(id); if (!view?.ring) continue;
+    const p = P.get(id), base = v[id];
+    if (!(dest in sum)){ view.ring(0, 0); continue; }
+    view.ring(toNorm(p, base), toNorm(p, apply(base, sum[dest])));
+  }
+}
 function knob(p, i){
   const live = p.phase<=LIVE, el = document.createElement("div");
   el.className = "knob"+(live?"":" off"); el.dataset.param = p.id;
   el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="${arcD(1)}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="7" stroke-linecap="round"/>
     <path class="val" fill="none" stroke="${C.violet}" stroke-width="7" stroke-linecap="round"/>
+    <path class="modr" fill="none" stroke="${C.pink}" stroke-width="5" stroke-linecap="round"/>
     <circle cx="53" cy="56" r="28" fill="${C.ink}"/><circle cx="50" cy="52" r="28" fill="${KCOL[i%KCOL.length]}" stroke="${C.ink}" stroke-width="5"/>
     <circle cx="50" cy="52" r="14" fill="${C.paper}" stroke="${C.ink}" stroke-width="4"/>
     <g class="ptr"><path d="M50 52V31" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/></g></svg>
@@ -64,7 +97,8 @@ function knob(p, i){
   el.setAttribute("aria-valuemin", p.min); el.setAttribute("aria-valuemax", p.max);
   if (live) el.tabIndex = 0; else { el.setAttribute("aria-disabled","true"); el.title = `Arrives in phase ${p.phase}`; }
   const val=el.querySelector(".val"), ptr=el.querySelector(".ptr"), out=el.querySelector("output");
-  views.set(p.id, {update(v){
+  const modr = el.querySelector(".modr");
+  views.set(p.id, {ring(n0, n1){ modr.setAttribute("d", ringD(n0, n1)); }, update(v){
     const n = clamp01(toNorm(p,v));
     val.setAttribute("d", arcD(n)); ptr.setAttribute("transform", `rotate(${f1(-135+270*n)} 50 52)`);
     out.textContent = fmt(p,v); el.setAttribute("aria-valuenow", v); el.setAttribute("aria-valuetext", fmt(p,v));
@@ -394,6 +428,7 @@ function frame(t){
     for (let i=0;i<1000;i++){ const x=i/999*W, y=H/2-buf[s+i]*H*.9; i?g2.lineTo(x,y):g2.moveTo(x,y); }
   } else { g2.moveTo(0,H/2); g2.lineTo(W,H/2); }
   g2.stroke();
+  drawRings();
   stepAnims(beats);
   requestAnimationFrame(frame);
 }

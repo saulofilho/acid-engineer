@@ -19,6 +19,20 @@ inline float polyblep(double t, double dt) {
 // Per-sample coefficient for a one-pole approach with time constant tau.
 inline float poleFor(float tau, float sr) { return std::exp(-1.f / (tau * sr)); }
 inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+// Phase 5a. The LFOs use only + and *, so native and WASM agree to the bit:
+// libm's sin and exp2 differ in the last bit between platforms, and a pitch
+// LFO adds that difference up in the oscillator's phase.
+inline float sineLfo(double ph) {           // sin(2 pi ph), Bhaskara-style parabola, error < 0.1%
+    const float x = float(ph < .5 ? ph : ph - .5) * 4.f - 1.f;   // -1..1 over each half
+    const float y = 1.f - x * x, v = y * (.775f + .225f * y);
+    return ph < .5 ? v : -v;
+}
+inline float exp2Lfo(float x) {             // 2^x for |x| <= 4: integer power times a cubic
+    float k = 1.f;
+    while (x >= .5f) { x -= 1.f; k *= 2.f; }
+    while (x < -.5f) { x += 1.f; k *= .5f; }
+    return k * (1.f + x * (.6931472f + x * (.2402265f + x * .0555041f)));
+}
 
 }  // namespace
 
@@ -68,15 +82,29 @@ void Voice::updateFilter(const Shared& g) {
     }
     const float rate = g.sr * float(os_);
     const float e = std::exp(-envT_ / envTau_);
-    fc_ = g.cutoff + envDelta_ * e;
-    f1_.set(g.type1, clampf(fc_, 20.f, g.sr * .45f), g.res, rate);
+    // Phase 5b: the mod envelope, linear up over attack, then down exp(-t / (decay / 3)).
+    menv_ = envT_ < g.menvA ? envT_ / g.menvA : std::exp(-(envT_ - g.menvA) * 3.f / g.menvD);
+    const float m = g.menvAmt * menv_;
+    float cut = g.cutoff, res = g.res, cut2 = g.cutoff2;
+    ob_ = g.ob;
+    pmul_ = 1.f; ampT_ = 1.f;
+    if (g.menvAmt != 0.f) switch (g.menvDest) {  // the same ranges as the LFOs at depth 1
+        case 0: cut = clampf(cut * exp2Lfo(3.f * m), 20.f, 18000.f); break;
+        case 1: res = clampf(res + 12.f * m, 0.f, 24.f); break;
+        case 2: cut2 = clampf(cut2 * exp2Lfo(3.f * m), 20.f, 18000.f); break;
+        case 3: ob_.morph = clampf(ob_.morph + .5f * m, 0.f, 1.f); break;
+        case 4: pmul_ = exp2Lfo(m); break;  // ±12 semitones
+        default: ampT_ = std::fmax(0.f, 1.f + m - std::fmax(0.f, g.menvAmt)); break;  // + opens from 1-amt, - dips
+    }
+    fc_ = cut + envDelta_ * e;
+    f1_.set(g.type1, clampf(fc_, 20.f, g.sr * .45f), res, rate);
     if (g.type2 >= 0) {
         // Filter 2's envelope: up to 5 octaves above its cutoff, the same shape as Filter 1's.
-        fc2_ = g.cutoff2 * std::pow(2.f, g.env2 * 5.f * e);
+        fc2_ = cut2 * std::pow(2.f, g.env2 * 5.f * e);
         f2_.set(g.type2, clampf(fc2_, 20.f, g.sr * .45f), g.res2, rate);
     }
     ampFor(g);
-    if (g.ob.level > 0.f) oscb_.control(hz_, g.sr, g.ob);
+    if (ob_.level > 0.f) oscb_.control(hz_ * pmul_, g.sr, ob_);
 }
 
 float Voice::section(float x, const Shared& g) {
@@ -107,7 +135,7 @@ float Voice::render(const Shared& g) {
         if (--glideLeft_ == 0) hz_ = glideTo_;
     }
 
-    const float hz = hz_ * g.pitchMul;
+    const float hz = hz_ * g.pitchMul * pmul_;
     const double dt = hz / g.sr;
     float x;
     if (g.square) {
@@ -118,7 +146,7 @@ float Voice::render(const Shared& g) {
     }
     phase_ += dt; if (phase_ >= 1.0) phase_ -= 1.0;
     x *= g.levelA;
-    if (g.ob.level > 0.f) x += g.ob.level * oscb_.render(hz, g.sr, g.ob);
+    if (ob_.level > 0.f) x += ob_.level * oscb_.render(hz, g.sr, ob_);
 
     float shaped;
     if (os_ == 1) shaped = section(x, g);
@@ -153,6 +181,8 @@ float Voice::render(const Shared& g) {
         case kIdle: break;
     }
     float outv = shaped * amp_;
+    if (ampG_ != ampT_) { ampG_ = ampT_ + (ampG_ - ampT_) * .995f; outv *= ampG_; }  // mod env on amp, glided (~4 ms)
+    else if (ampG_ != 1.f) outv *= ampG_;
     if (fade_ > 0) {
         outv *= float(fade_) / float(fadeLen_);
         if (--fade_ == 0) { amp_ = 0.f; start(pHz_, pPeak_, pAccent_, pEnv_, pDecay_, g); }
@@ -227,6 +257,10 @@ void Engine::smooth(bool jump) {
     g_.decay = p_[kAmpDecay];
     g_.sustain = p_[kAmpSustain];
     g_.release = p_[kAmpRelease];
+    g_.menvA = p_[kMenvAttack];
+    g_.menvD = p_[kMenvDecay];
+    g_.menvAmt = p_[kMenvAmount];
+    g_.menvDest = choiceOf(p_[kMenvDest]);
     // Osc levels and the engine knobs glide like the filter, so they never click.
     const float la = p_[kOscLevel] / .8f;
     g_.levelA = la + (g_.levelA - la) * c;
@@ -244,20 +278,6 @@ void Engine::smooth(bool jump) {
     stepLfos();
 }
 
-// Phase 5a. The LFOs use only + and *, so native and WASM agree to the bit:
-// libm's sin and exp2 differ in the last bit between platforms, and a pitch
-// LFO adds that difference up in the oscillator's phase.
-static float sineLfo(double ph) {           // sin(2 pi ph), Bhaskara-style parabola, error < 0.1%
-    const float x = float(ph < .5 ? ph : ph - .5) * 4.f - 1.f;   // -1..1 over each half
-    const float y = 1.f - x * x, v = y * (.775f + .225f * y);
-    return ph < .5 ? v : -v;
-}
-static float exp2Lfo(float x) {             // 2^x for |x| <= 4: integer power times a cubic
-    float k = 1.f;
-    while (x >= .5f) { x -= 1.f; k *= 2.f; }
-    while (x < -.5f) { x += 1.f; k *= .5f; }
-    return k * (1.f + x * (.6931472f + x * (.2402265f + x * .0555041f)));
-}
 // LFO k's shape at phase ph (0..1), -1..1.
 static float lfoShape(int shape, double ph, float held) {
     switch (shape) {

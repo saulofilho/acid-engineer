@@ -19,7 +19,7 @@ export class PluginEngine {
     this.soundB64 = ""; this.soundInfo = null; this.onSoundInfo = null;
     this.backend = window.__JUCE__.backend;
     this.backend.addEventListener("tele", m => {
-      this.fc = m.fc; this.fc2 = m.fc2; this.nVoices = m.voices || 0;
+      this.fc = m.fc; this.fc2 = m.fc2; this.mod = m.mod; this.nVoices = m.voices || 0;
       if (m.steps) this.events.push(...m.steps);
       if (m.scope) this.scopeBuf = m.scope;
       if (m.params && this.onHostParam) for (const [id,v] of Object.entries(m.params)) this.onHostParam(id, this._fromHost(id, v));
@@ -68,6 +68,7 @@ export class PluginEngine {
   poll(){ const out = this.events; this.events = []; return out; }
   cutoffNow(){ return this.fc; }
   cutoff2Now(){ return this.fc2 || this.v["filter2.cutoff"]; }
+  modNow(i){ return this.mod?.[i] ?? 0; }
   voices(){ return this.nVoices || 0; }
   scope(buf){
     if (!this.scopeBuf) return false;
