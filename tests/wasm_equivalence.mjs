@@ -99,4 +99,16 @@ x.ae_sound_build(0);
   // WASM does not) into the oscillator phase, so this case drifts slowly: 80 dB.
   compare("lfo", "out/lfo.wav", out, 80);
 }
+// Phase 5c: macro 2 -> res, LFO 3 -> cutoff, env -> morph through the matrix.
+{
+  x.ae_init(SR);
+  squelch.forEach(([n,g,a,s], i) => x.ae_set_step(i, n, g, a, s));
+  set("macro.2", .6); set("mx.1.src", 6); set("mx.1.dest", 1); set("mx.1.amount", .5);
+  set("mod3.shape", 1); set("mod3.rate", 1); set("mx.2.src", 3); set("mx.2.dest", 0); set("mx.2.amount", .4);
+  set("mx.3.src", 4); set("mx.3.dest", 3); set("mx.3.amount", .6); set("oscb.level", .4);
+  x.ae_process(64); x.ae_play();
+  const n = SR*2, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  compare("matrix", "out/matrix.wav", out);
+}
 process.exit(failed ? 1 : 0);

@@ -190,8 +190,14 @@ export const CHAPTERS = [{
     { id:"menv-neg", at:P("menv.amount"), title:"Upside down",
       text:"A negative amount moves the other way. On amp, Env amount at -1 makes each note start silent and swell in, like a bowed string or a tape played backwards.",
       task:"Set Env to amp and Env amount below -0.8.", done:a=>a.get("menv.dest")==="amp" && a.get("menv.amount")<-.8 },
-    { id:"mod-end", at:"#rack", title:"That is phase 5 so far",
-      text:"Two LFOs and a mod envelope, each moving one knob, and rings that show it. Set the Depths and Env amount back to 0 for the plain sound. Still to come in this phase: macros and dragging sources onto any knob." },
+    { id:"route", at:P("mx"), title:"Routes",
+      text:"Each LFO and the envelope has one destination of its own. Routes add more: any source onto any knob with a pink dot, up to eight at once. LFO 3 has no destination of its own; it only works through routes.",
+      task:"Drag LFO 3 onto Cutoff (or press LFO 3, then Cutoff).", done:a=>[1,2,3,4,5,6,7,8].some(i=>a.get(`mx.${i}.src`)==="lfo3" && a.get(`mx.${i}.dest`)==="cutoff") },
+    { id:"macro", at:P("macro.1"), title:"Macros",
+      text:"A macro is a knob that turns other knobs. Route Macro 1 to two places and one hand moves both: on a stage, or as a single automation lane in the DAW.",
+      task:"Route Macro 1 to Res, then turn Macro 1 above 0.8.", done:a=>[1,2,3,4,5,6,7,8].some(i=>a.get(`mx.${i}.src`)==="macro1" && a.get(`mx.${i}.dest`)==="res") && a.get("macro.1")>.8 },
+    { id:"mod-end", at:"#rack", title:"That is phase 5",
+      text:"Three LFOs, a mod envelope on every voice, four macros and eight routes, with rings that show every move. Set the Depths and Env amount to 0 and remove the routes (×) for the plain sound. Next phase: the sequencer." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

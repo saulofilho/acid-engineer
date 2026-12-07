@@ -49,8 +49,8 @@ struct Shared {
     float levelA = 1.f;   // Osc A into the filter (osc.level / 0.8, so the default is 1)
     float pitchMul = 1.f; // LFO on pitch: a frequency ratio
     // Phase 5b: the mod envelope (per voice): attack, decay (s), amount -1..1, destination
-    float menvA = .01f, menvD = .4f, menvAmt = 0.f;
-    int menvDest = 3;
+    float menvA = .01f, menvD = .4f;
+    float envTo[6] = {};  // phase 5c: the envelope's amount per destination (its own route plus matrix routes)
     OscbShared ob;        // Osc B
 };
 
@@ -145,7 +145,7 @@ private:
     bool poly() const { return p_[kVoiceMode] >= .5f; }
     void stepLfos();
 public:
-    float modNow(int i) const { return i < 2 ? lfo_[i].value : v_[lastVoice_].modEnvNow(); }  // UI rings: LFO 1, LFO 2, env
+    float modNow(int i) const { return i == 2 ? v_[lastVoice_].modEnvNow() : lfo_[i == 3 ? 2 : i].value; }  // UI rings: LFO 1, LFO 2, env, LFO 3
 private:   // phase 5a: advance both LFOs one control block, apply them to g_
 
     float p_[kParamCount] = {};
@@ -163,7 +163,7 @@ private:   // phase 5a: advance both LFOs one control block, apply them to g_
     // gets them with the LFOs applied, so the modulation never feeds back into
     // the smoothing.
     struct Lfo { double phase = 0.0; float value = 0.f, held = 0.f; };
-    Lfo lfo_[2];
+    Lfo lfo_[3];
     uint32_t rnd_ = 22222u;
     float cutS_ = 420.f, resS_ = 16.f, cut2S_ = 1200.f, obMorphS_ = .5f;
     float amp_ = 1.f, ampTarget_ = 1.f;   // tremolo gain, glided per sample

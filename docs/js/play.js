@@ -63,17 +63,26 @@ function ringD(n0, n1){
 const MOD_KNOB = {cutoff:["filter.cutoff", (v,m)=>v*2**(3*m)], res:["filter.res", (v,m)=>v+12*m], cutoff2:["filter2.cutoff", (v,m)=>v*2**(3*m)],
   morph:["oscb.morph", (v,m)=>v+.5*m], pitch:["osc.tune", (v,m)=>v+12*m], amp:["amp.volume", (v,m)=>v*m]};
 function drawRings(){
-  const v = state.v, sum = {};
-  const add = (dest, m) => { sum[dest] = (sum[dest] ?? 0) + m; };
-  for (const [k, pre] of [[0,"mod"],[1,"mod2"]]){
+  // Mirrors Engine::stepLfos and Voice::updateFilter: offsets per destination, and a gain for amp.
+  const v = state.v, sum = {}, add = (d, m) => { sum[d] = (sum[d] ?? 0) + m; };
+  const amp = (u, a) => { sum.amp = (sum.amp ?? 1) * (a > 0 ? 1 - a*(1-u) : 1 + a*u); };
+  const lfo = k => engine.modNow?.(k===3 ? 3 : k-1) ?? 0, env = engine.modNow?.(2) ?? 0;
+  for (const [k, pre] of [[1,"mod"],[2,"mod2"]]){
     const d = v[pre+".depth"]; if (!(d > 0)) continue;
-    const x = engine.modNow?.(k) ?? 0, dest = v[pre+".dest"];
-    if (dest==="amp") sum.amp = (sum.amp ?? 1) * (1 - d*(.5-.5*x)); else add(dest, x*d);
+    const x = lfo(k), dest = v[pre+".dest"];
+    if (dest==="amp") amp(.5+.5*x, d); else add(dest, x*d);
   }
-  const amt = v["menv.amount"];
-  if (amt){
-    const e = engine.modNow?.(2) ?? 0, dest = v["menv.dest"];
-    if (dest==="amp") sum.amp = (sum.amp ?? 1) * Math.max(0, 1 + amt*e - Math.max(0, amt)); else add(dest, amt*e);
+  const envTo = {}; envTo[v["menv.dest"]] = +v["menv.amount"] || 0;
+  for (const i of MX){
+    const src = v[`mx.${i}.src`], a = +v[`mx.${i}.amount`], dest = v[`mx.${i}.dest`];
+    if (!src || src==="off" || !a) continue;
+    if (src==="env"){ envTo[dest] = (envTo[dest] ?? 0) + a; continue; }
+    const mac = src.startsWith("macro"), u = mac ? +v["macro."+src.slice(5)] : .5+.5*lfo(+src.slice(3)), x = mac ? u : 2*u-1;
+    if (dest==="amp") amp(u, a); else add(dest, a*x);
+  }
+  for (const [dest, a] of Object.entries(envTo)){
+    if (!a) continue;
+    if (dest==="amp") sum.amp = (sum.amp ?? 1) * Math.max(0, 1 + a*env - Math.max(0, a)); else add(dest, a*env);
   }
   for (const [dest, [id, apply]] of Object.entries(MOD_KNOB)){
     const view = views.get(id); if (!view?.ring) continue;
@@ -140,6 +149,7 @@ const MODULES = [
   {id:"oscb",   title:"Osc B",  kind:"sine",    pair:["blue","sky"]},
   {id:"amp",    title:"Amp",    kind:"tri",     pair:["green","yellow"], scope:true},
   {id:"mod",    title:"Mod",    kind:"sq",      pair:["orange","violet"]},
+  {id:"macro",  title:"Macros", kind:"saw",     pair:["yellow","violet"]},
   {id:"fx",     title:"FX",     kind:"stripes", pair:["pink","yellow"]},
 ];
 function moduleHead(el, kind, pair, seed){
@@ -210,6 +220,71 @@ const soundEngines = ["wavetable", "granular", "sample"];
 const soundUI = v => { slot.hidden = !soundEngines.includes(v); };
 showSound();
 
+/* ---------- phase 5c: the modulation matrix ---------- */
+// Eight routes (mx.N.src / dest / amount). Drag a source chip onto a knob it can
+// move, or press the chip and then the knob (keyboard and touch). Sources: three
+// LFOs, the mod envelope and the four macros; the core does the sums (Engine::stepLfos).
+const SRC_NAME = {lfo1:"LFO 1", lfo2:"LFO 2", lfo3:"LFO 3", env:"Env", macro1:"Macro 1", macro2:"Macro 2", macro3:"Macro 3", macro4:"Macro 4"};
+const DEST_KNOB = {cutoff:"filter.cutoff", res:"filter.res", cutoff2:"filter2.cutoff", morph:"oscb.morph", pitch:"osc.tune", amp:"amp.volume"};
+const KNOB_DEST = Object.fromEntries(Object.entries(DEST_KNOB).map(([d,k])=>[k,d]));
+const DEST_NAME = {cutoff:"Cutoff", res:"Res", cutoff2:"Filter 2 cutoff", morph:"Osc B morph", pitch:"Tune (pitch)", amp:"Volume (amp)"};
+const MX = [1,2,3,4,5,6,7,8];
+const mxEl = document.createElement("div");
+mxEl.className = "mx"; mxEl.dataset.param = "mx";
+mxEl.innerHTML = `<p class="kl">Routes</p><p class="mono small mxhint">Drag a source onto a knob with a dot, or press a source, then the knob.</p>
+  <div class="chips">${Object.entries(SRC_NAME).map(([s,n])=>`<button type="button" class="chip" draggable="true" data-src="${s}" aria-pressed="false">${n}</button>`).join("")}</div>
+  <ol class="routes" aria-label="Modulation routes"></ol>`;
+document.querySelector('section[aria-label="Mod"] .mb').appendChild(mxEl);
+const routesEl = mxEl.querySelector(".routes");
+let armed = null;
+const destKnobs = () => Object.values(DEST_KNOB).map(id=>document.querySelector(`.knob[data-param="${id}"]`)).filter(Boolean);
+destKnobs().forEach(k => k.classList.add("mxdest"));
+function arm(src){
+  armed = armed===src ? null : src;
+  mxEl.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed", String(c.dataset.src===armed)));
+  document.body.classList.toggle("mxarmed", !!armed);
+  if (armed) status(`${SRC_NAME[armed]} is ready: press a knob with a dot (Cutoff, Res, Filter 2 cutoff, Osc B morph, Tune, Volume). Escape cancels.`);
+}
+function addRoute(src, dest){
+  const v = state.v;
+  let k = MX.find(i=>v[`mx.${i}.src`]===src && v[`mx.${i}.dest`]===dest);
+  if (k){ status(`${SRC_NAME[src]} already moves ${DEST_NAME[dest]}: change its amount in Routes.`); return; }
+  k = MX.find(i=>v[`mx.${i}.src`]==="off");
+  if (!k){ status("All eight routes are in use: remove one first."); return; }
+  set(`mx.${k}.dest`, dest); set(`mx.${k}.amount`, .5); set(`mx.${k}.src`, src);
+  status(`Route ${k}: ${SRC_NAME[src]} moves ${DEST_NAME[dest]}, amount 0.50.`);
+  routesEl.querySelector(`[data-k="${k}"] input`)?.focus();
+}
+function renderRoutes(){
+  const v = state.v, live = MX.filter(i=>v[`mx.${i}.src`] && v[`mx.${i}.src`]!=="off");
+  routesEl.innerHTML = live.length ? live.map(i=>`<li data-k="${i}"><span>${SRC_NAME[v[`mx.${i}.src`]]} → ${DEST_NAME[v[`mx.${i}.dest`]]}</span>
+    <input type="range" min="-1" max="1" step=".01" value="${v[`mx.${i}.amount`]}" aria-label="Route ${i} amount, ${SRC_NAME[v[`mx.${i}.src`]]} to ${DEST_NAME[v[`mx.${i}.dest`]]}">
+    <output>${(+v[`mx.${i}.amount`]).toFixed(2)}</output><button type="button" class="rm" aria-label="Remove route ${i}">×</button></li>`).join("")
+    : `<li class="none mono small">No routes yet.</li>`;
+}
+routesEl.addEventListener("input", e => {
+  const li = e.target.closest("li[data-k]"); if (!li) return;
+  set(`mx.${li.dataset.k}.amount`, +e.target.value); li.querySelector("output").textContent = (+e.target.value).toFixed(2);
+});
+routesEl.addEventListener("click", e => {
+  const li = e.target.closest("li[data-k]"); if (!li || !e.target.classList.contains("rm")) return;
+  set(`mx.${li.dataset.k}.amount`, 0); set(`mx.${li.dataset.k}.src`, "off"); status(`Removed route ${li.dataset.k}.`);
+});
+mxEl.querySelectorAll(".chip").forEach(c => {
+  c.addEventListener("click", () => arm(c.dataset.src));
+  c.addEventListener("dragstart", e => { e.dataTransfer.setData("text/x-ae-src", c.dataset.src); e.dataTransfer.effectAllowed = "link"; document.body.classList.add("mxarmed"); });
+  c.addEventListener("dragend", () => document.body.classList.toggle("mxarmed", !!armed));
+});
+destKnobs().forEach(k => {
+  k.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("text/x-ae-src")){ e.preventDefault(); k.classList.add("over"); } });
+  k.addEventListener("dragleave", () => k.classList.remove("over"));
+  k.addEventListener("drop", e => { e.preventDefault(); k.classList.remove("over"); const s = e.dataTransfer.getData("text/x-ae-src"); if (s) addRoute(s, KNOB_DEST[k.dataset.param]); });
+  // armed: the next press (or Enter / Space) on a knob makes the route instead of turning it
+  k.addEventListener("pointerdown", e => { if (!armed) return; e.stopImmediatePropagation(); e.preventDefault(); addRoute(armed, KNOB_DEST[k.dataset.param]); arm(armed); }, true);
+  k.addEventListener("keydown", e => { if (!armed || !(e.key==="Enter" || e.key===" ")) return; e.stopImmediatePropagation(); e.preventDefault(); addRoute(armed, KNOB_DEST[k.dataset.param]); arm(armed); }, true);
+});
+document.addEventListener("keydown", e => { if (e.key==="Escape" && armed) arm(armed); });
+
 moduleHead($("#seqHead"), "check", ["ink","paper"], 60);
 moduleHead($("#keysHead"), "sine", ["yellow","red"], 61);
 const transport = $("#transport");
@@ -223,6 +298,7 @@ function set(id, v){
   if (id==="amp.drive") liveSkins.forEach(s=>paintSkin(s, skinFor(v)));
   if (id in ENGINE_SWITCH) engineUI(id, v);
   if (id==="oscb.engine") soundUI(v);
+  if (/^mx\.\d\.(src|dest)$/.test(id)) renderRoutes();
   persist();
 }
 // Parameters that depend on a choice: "only" hides a control unless the choice matches,
@@ -433,6 +509,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+renderRoutes();
 
 /* ---------- guided tour ---------- */
 const tourApi = {get:id=>state.v[id], playing:()=>engine.playing, pattern:()=>state.pattern, notes:()=>notesPlayed, held:()=>keysDown.size};

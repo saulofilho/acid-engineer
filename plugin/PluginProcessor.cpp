@@ -107,7 +107,7 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
     // 4. Telemetry.
     cutoff_.store(engine_.cutoffNow());
     cutoff2_.store(engine_.cutoff2Now());
-    for (int i = 0; i < 3; ++i) mod_[i].store(engine_.modNow(i));
+    for (int i = 0; i < 4; ++i) mod_[i].store(engine_.modNow(i));
     voices_.store(engine_.activeVoices());
     if (engine_.stepCount() != lastStepCount_) {
         lastStepCount_ = engine_.stepCount();
@@ -236,7 +236,7 @@ juce::var AcidProcessor::telemetryForUi() {
     root->setProperty("fc2", cutoff2_.load());
     juce::Array<juce::var> mod;
     for (auto& m : mod_) mod.add(m.load());
-    root->setProperty("mod", mod);  // LFO 1, LFO 2, mod envelope (phase 5b)
+    root->setProperty("mod", mod);  // LFO 1, LFO 2, mod envelope, LFO 3
     root->setProperty("voices", voices_.load());
 
     juce::Array<juce::var> steps;

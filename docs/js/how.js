@@ -668,6 +668,25 @@ demo("menv", {
   },
 });
 
+demo("macros", {
+  tour: "macro",
+  controls: [{id:"m", label:"Macro 1", min:0, max:1, step:.01, value:.3, fmt:v=>(+v).toFixed(2)}],
+  params: s => ({"macro.1":s.m, "mx.1.src":"macro1", "mx.1.dest":"cutoff", "mx.1.amount":.8, "mx.2.src":"macro1", "mx.2.dest":"res", "mx.2.amount":-.6,
+    "filter.cutoff":300, "filter.res":18, "filter.env":.2}),
+  listen: s => loopFor(squelch.pattern, 128, 1)(),
+  draw: s => {
+    // Two routes from one knob: cutoff x 2^(3 * 0.8 * m), res + 12 * (-0.6) * m.
+    const fc = 300*2**(3*.8*s.m), q = Math.max(0, 18 - 12*.6*s.m);
+    const x0 = 10, x1 = 300, y0 = 24, y1 = 190, dbY = db => y0 + (24-Math.max(-48,Math.min(24,db)))*(y1-y0)/72;
+    const pts = []; for (let i=0;i<=220;i++){ const f = 30*Math.pow(16000/30, i/220); pts.push([logX(f,x0,x1), dbY(filterDb(f, fc, q, "2-pole"))]); }
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${path(pts, C.violet, 4)}${freqAxis(y1, x0, x1)}
+      <text x="${x0}" y="${y0-6}" class="ax">ONE KNOB, TWO ROUTES</text>
+      <text x="318" y="70" class="ax">→ CUTOFF +0.8</text><text x="318" y="90" class="big" style="font-size:22px">${fmtHz(fc)}</text>
+      <text x="318" y="130" class="ax">→ RES −0.6</text><text x="318" y="150" class="big" style="font-size:22px">${q.toFixed(1)} dB</text>`,
+      H, `Macro 1 at ${(+s.m).toFixed(2)}: cutoff ${fmtHz(fc)}, resonance ${q.toFixed(1)} dB`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

@@ -84,18 +84,17 @@ void Voice::updateFilter(const Shared& g) {
     const float e = std::exp(-envT_ / envTau_);
     // Phase 5b: the mod envelope, linear up over attack, then down exp(-t / (decay / 3)).
     menv_ = envT_ < g.menvA ? envT_ / g.menvA : std::exp(-(envT_ - g.menvA) * 3.f / g.menvD);
-    const float m = g.menvAmt * menv_;
     float cut = g.cutoff, res = g.res, cut2 = g.cutoff2;
     ob_ = g.ob;
     pmul_ = 1.f; ampT_ = 1.f;
-    if (g.menvAmt != 0.f) switch (g.menvDest) {  // the same ranges as the LFOs at depth 1
-        case 0: cut = clampf(cut * exp2Lfo(3.f * m), 20.f, 18000.f); break;
-        case 1: res = clampf(res + 12.f * m, 0.f, 24.f); break;
-        case 2: cut2 = clampf(cut2 * exp2Lfo(3.f * m), 20.f, 18000.f); break;
-        case 3: ob_.morph = clampf(ob_.morph + .5f * m, 0.f, 1.f); break;
-        case 4: pmul_ = exp2Lfo(m); break;  // ±12 semitones
-        default: ampT_ = std::fmax(0.f, 1.f + m - std::fmax(0.f, g.menvAmt)); break;  // + opens from 1-amt, - dips
-    }
+    // The same ranges as the LFOs at depth 1. On amp, + opens from 1 - amount, - dips and swells back.
+    const float* a = g.envTo;
+    if (a[0] != 0.f) cut = clampf(cut * exp2Lfo(3.f * a[0] * menv_), 20.f, 18000.f);
+    if (a[1] != 0.f) res = clampf(res + 12.f * a[1] * menv_, 0.f, 24.f);
+    if (a[2] != 0.f) cut2 = clampf(cut2 * exp2Lfo(3.f * a[2] * menv_), 20.f, 18000.f);
+    if (a[3] != 0.f) ob_.morph = clampf(ob_.morph + .5f * a[3] * menv_, 0.f, 1.f);
+    if (a[4] != 0.f) pmul_ = exp2Lfo(a[4] * menv_);  // ±12 semitones
+    if (a[5] != 0.f) ampT_ = std::fmax(0.f, 1.f + a[5] * menv_ - std::fmax(0.f, a[5]));
     fc_ = cut + envDelta_ * e;
     f1_.set(g.type1, clampf(fc_, 20.f, g.sr * .45f), res, rate);
     if (g.type2 >= 0) {
@@ -259,8 +258,8 @@ void Engine::smooth(bool jump) {
     g_.release = p_[kAmpRelease];
     g_.menvA = p_[kMenvAttack];
     g_.menvD = p_[kMenvDecay];
-    g_.menvAmt = p_[kMenvAmount];
-    g_.menvDest = choiceOf(p_[kMenvDest]);
+    for (float& a : g_.envTo) a = 0.f;
+    g_.envTo[choiceOf(p_[kMenvDest])] += p_[kMenvAmount];
     // Osc levels and the engine knobs glide like the filter, so they never click.
     const float la = p_[kOscLevel] / .8f;
     g_.levelA = la + (g_.levelA - la) * c;
@@ -313,6 +312,42 @@ void Engine::stepLfos() {
             case 3: morphAdd += .5f * m; break;
             case 4: semis += 12.f * m; break;
             default: ampMul *= 1.f - d * (.5f - .5f * l.value); break;  // 1 at the top, 1 - depth at the bottom
+        }
+    }
+    // LFO 3 has no route of its own: it moves things only through the matrix.
+    {
+        Lfo& l = lfo_[2];
+        l.phase += double(p_[kMod3Rate]) * kControlRate / g_.sr;
+        if (l.phase >= 1.0) {
+            l.phase -= std::floor(l.phase);
+            rnd_ = rnd_ * 1664525u + 1013904223u;
+            l.held = float(rnd_ >> 8) / float(1u << 24) * 2.f - 1.f;
+        }
+        l.value = lfoShape(choiceOf(p_[kMod3Shape]), l.phase, l.held);
+    }
+    // Phase 5c: the matrix. Eight routes, source x amount onto a destination.
+    // LFOs are bipolar (-1..1), macros unipolar (0..1); the envelope is per voice,
+    // so its routes are handed to the voices through g_.envTo (see smooth()).
+    static const Param kMx[8][3] = {{kMx1Src, kMx1Dest, kMx1Amount}, {kMx2Src, kMx2Dest, kMx2Amount},
+        {kMx3Src, kMx3Dest, kMx3Amount}, {kMx4Src, kMx4Dest, kMx4Amount}, {kMx5Src, kMx5Dest, kMx5Amount},
+        {kMx6Src, kMx6Dest, kMx6Amount}, {kMx7Src, kMx7Dest, kMx7Amount}, {kMx8Src, kMx8Dest, kMx8Amount}};
+    static const Param kMacro[4] = {kMacro1, kMacro2, kMacro3, kMacro4};
+    for (const auto& r : kMx) {
+        const int src = choiceOf(p_[r[0]]);
+        const float amt = p_[r[2]];
+        if (src == 0 || amt == 0.f) continue;
+        const int dest = choiceOf(p_[r[1]]);
+        if (src == 4) { g_.envTo[dest] += amt; continue; }
+        const float x = src <= 3 ? lfo_[src - 1].value : p_[kMacro[src - 5]] * 2.f - 1.f;  // as bipolar
+        const float u = src <= 3 ? .5f + .5f * x : p_[kMacro[src - 5]];                   // as 0..1
+        const float m = src <= 3 ? amt * x : amt * u;
+        switch (dest) {
+            case 0: cutOct += 3.f * m; break;
+            case 1: resAdd += 12.f * m; break;
+            case 2: cut2Oct += 3.f * m; break;
+            case 3: morphAdd += .5f * m; break;
+            case 4: semis += 12.f * m; break;
+            default: ampMul *= amt > 0.f ? 1.f - amt * (1.f - u) : 1.f + amt * u; break;
         }
     }
     g_.cutoff = clampf(cutS_ * exp2Lfo(cutOct), 20.f, 18000.f);

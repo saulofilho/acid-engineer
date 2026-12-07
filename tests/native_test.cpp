@@ -530,6 +530,61 @@ int main() {
         }
     }
 
+    // 43-45. Phase 5c: macros, LFO 3 and the matrix.
+    {
+        auto base = [&]() { Engine o; o.init(sr);
+            o.setParam(ae::kFilterCutoff, 400.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+            o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f); return o; };
+        {   // Macro 1 -> cutoff, amount 1: the knob at 1 opens it 3 octaves (x8), at 0 leaves it.
+            Engine o = base();
+            o.setParam(ae::kMx1Src, 5.f); o.setParam(ae::kMx1Dest, 0.f); o.setParam(ae::kMx1Amount, 1.f);
+            o.noteOn(45); render(o, 4800); const float at0 = o.cutoffNow();
+            o.setParam(ae::kMacro1, 1.f); render(o, 9600); const float at1 = o.cutoffNow();
+            CHECK(std::fabs(at0 - 400.f) < 1.f && std::fabs(at1 / at0 - 8.f) < .05f, "macro 1 -> cutoff: %.0f Hz at 0, %.0f at 1 (x%.2f)", at0, at1, at1 / at0);
+        }
+        {   // The envelope through a matrix route sounds exactly like its own route.
+            Engine a = base(), b = base();
+            a.setParam(ae::kMenvDest, 0.f); a.setParam(ae::kMenvAmount, .7f);
+            b.setParam(ae::kMx3Src, 4.f); b.setParam(ae::kMx3Dest, 0.f); b.setParam(ae::kMx3Amount, .7f);
+            a.noteOn(45); b.noteOn(45);
+            auto xa = render(a, 9600), xb = render(b, 9600);
+            double d = 0; for (size_t i = 0; i < xa.size(); ++i) d = std::fmax(d, std::fabs(xa[i] - xb[i]));
+            CHECK(d == 0.0, "env via the matrix = env's own route (max diff %.2g)", d);
+        }
+        {   // LFO 3 (square, 4 Hz) -> cutoff at amount 0.5: 1.5 octaves each way, 3 octaves (x8) from bottom to top.
+            Engine o = base();
+            o.setParam(ae::kMod3Shape, 3.f); o.setParam(ae::kMod3Rate, 4.f);
+            o.setParam(ae::kMx8Src, 3.f); o.setParam(ae::kMx8Dest, 0.f); o.setParam(ae::kMx8Amount, .5f);
+            o.noteOn(45); render(o, 9600);  // the cutoff knob glides from its default first
+            float lo = 1e9f, hi = 0.f;
+            for (int b = 0; b < 100; ++b) { render(o, 240); lo = std::fmin(lo, o.cutoffNow()); hi = std::fmax(hi, o.cutoffNow()); }
+            CHECK(std::fabs(hi / lo - 8.f) < .1f, "LFO 3 square -> cutoff at 0.5: %.0f / %.0f Hz (x%.2f, 3 octaves)", hi, lo, hi / lo);
+        }
+        {   // Every source x destination in all eight slots: finite, in range.
+            bool ok = true;
+            for (int src = 1; src <= 8; ++src) {
+                Engine o = base();
+                o.setParam(ae::kMacro1, .7f); o.setParam(ae::kMacro3, .3f); o.setParam(ae::kOscbLevel, .5f);
+                static const ae::Param kS[8] = {ae::kMx1Src, ae::kMx2Src, ae::kMx3Src, ae::kMx4Src, ae::kMx5Src, ae::kMx6Src, ae::kMx7Src, ae::kMx8Src};
+                for (int k = 0; k < 8; ++k) { o.setParam(kS[k], float(1 + (src + k) % 8)); o.setParam(ae::Param(kS[k] + 1), float(k % 6)); o.setParam(ae::Param(kS[k] + 2), k % 2 ? -.8f : .9f); }
+                o.noteOn(45);
+                for (float v : render(o, 9600)) if (!std::isfinite(v) || std::fabs(v) > 4.f) ok = false;
+            }
+            CHECK(ok, "matrix: all sources x destinations, eight routes, finite and in range");
+        }
+        {
+            Engine o; o.init(sr);
+            for (int i = 0; i < 16; ++i) o.setStep(i, ae::Step{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0});
+            o.setParam(ae::kMacro2, .6f);
+            o.setParam(ae::kMx1Src, 6.f); o.setParam(ae::kMx1Dest, 1.f); o.setParam(ae::kMx1Amount, .5f);   // macro 2 -> res
+            o.setParam(ae::kMod3Shape, 1.f); o.setParam(ae::kMod3Rate, 1.f);
+            o.setParam(ae::kMx2Src, 3.f); o.setParam(ae::kMx2Dest, 0.f); o.setParam(ae::kMx2Amount, .4f);   // LFO 3 -> cutoff
+            o.setParam(ae::kMx3Src, 4.f); o.setParam(ae::kMx3Dest, 3.f); o.setParam(ae::kMx3Amount, .6f);   // env -> morph
+            o.setParam(ae::kOscbLevel, .4f);
+            render(o, 64); o.play(); writeWav("out/matrix.wav", render(o, size_t(sr * 2)), sr);
+        }
+    }
+
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
     return failures ? 1 : 0;
