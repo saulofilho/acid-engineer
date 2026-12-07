@@ -10,7 +10,7 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 4, filters.** The site and the full interface are built (phase 0), `/play/`
+**Phase 5a, LFOs (phase 5 in progress).** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
 Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
@@ -22,10 +22,12 @@ mono, 44.1 kHz, up to 6 s): the core finds its pitch (YIN) and cuts eight single
 state) carry it as 16-bit PCM. Phase 4 gives every voice two filters (Filter 1 and Filter 2) with eight
 types each: 2-pole, ladder, a state-variable filter's four outputs (lp, hp, bp, notch), comb and formant
 (vowels a e i o u); Filter 2 runs in series, parallel or morph with its own cutoff, res and envelope
-amount, and the filters plus drive can run at 2x or 4x oversampling through halfband FIR stages. The site has a Style picker (11 looks, each with its own face).
+amount, and the filters plus drive can run at 2x or 4x oversampling through halfband FIR stages. Phase 5a adds two LFOs (sine, triangle, saw, square,
+random; 0.05–20 Hz) that each modulate one of cutoff, res, Filter 2's cutoff, Osc B's morph, pitch or
+amp. The site has a Style picker (11 looks, each with its own face).
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
 grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
-and a How it works page. Next: phase 5 (modulation).
+and a How it works page. Next: the rest of phase 5 (envelopes, macros, drag and drop, the tour chapter).
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`, the Osc B engines in `engines.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).

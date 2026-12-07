@@ -18,7 +18,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 4;
+const LIVE = engine instanceof StandInEngine ? 0 : 5;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 

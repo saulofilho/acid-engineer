@@ -429,6 +429,71 @@ int main() {
         render(o, 64); o.play(); writeWav("out/filters.wav", render(o, size_t(sr * 2)), sr);
     }
 
+    // 35-38. Phase 5a: the LFOs.
+    {
+        auto lfo = [&](float dest, float shape, float rate, float depth, float cutoff) {
+            Engine o; o.init(sr);
+            o.setParam(ae::kFilterCutoff, cutoff); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+            o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f);
+            o.setParam(ae::kModDest, dest); o.setParam(ae::kModShape, shape); o.setParam(ae::kModRate, rate); o.setParam(ae::kModDepth, depth);
+            return o; };
+        // Cutoff: a 2 Hz sine at depth 1 sweeps the cutoff 3 octaves each way.
+        {
+            Engine o = lfo(0, 0, 2.f, 1.f, 800.f);
+            o.noteOn(45);
+            float lo = 1e9f, hi = 0.f;
+            for (int b = 0; b < 200; ++b) { render(o, 240); lo = std::fmin(lo, o.cutoffNow()); hi = std::fmax(hi, o.cutoffNow()); }
+            CHECK(hi / lo > 40.f && hi / lo < 70.f, "LFO to cutoff: %.0f .. %.0f Hz (6 octaves is 64x: %.1fx)", lo, hi, hi / lo);
+        }
+        // Depth 0 changes nothing.
+        {
+            Engine a = lfo(0, 0, 2.f, 0.f, 800.f), b; b.init(sr);
+            b.setParam(ae::kFilterCutoff, 800.f); b.setParam(ae::kFilterRes, 0.f); b.setParam(ae::kFilterEnv, 0.f);
+            b.setParam(ae::kAmpDrive, 0.f); b.setParam(ae::kAmpSustain, 1.f);
+            a.noteOn(45); b.noteOn(45);
+            auto xa = render(a, 9600), xb = render(b, 9600);
+            double d = 0; for (size_t i = 0; i < xa.size(); ++i) d = std::fmax(d, std::fabs(xa[i] - xb[i]));
+            CHECK(d == 0.0, "LFO at depth 0: output unchanged (max diff %.2g)", d);
+        }
+        // Amp: a square at depth 1 gates the sound, with no click (the gain glides).
+        {
+            Engine o = lfo(5, 3, 4.f, 1.f, 3000.f);
+            o.noteOn(45);
+            auto x = render(o, size_t(sr));
+            double lo = 1e9, hi = 0; for (size_t a = 2400; a + 1200 < x.size(); a += 1200) { const double r = rmsOf(x, a, a + 1200); lo = std::fmin(lo, r); hi = std::fmax(hi, r); }
+            double jump = 0; for (size_t i = 1; i < x.size(); ++i) jump = std::fmax(jump, std::fabs(double(x[i] - x[i - 1])));
+            CHECK(lo < hi * .05 && jump < .5, "LFO to amp: square gates (rms %.4f .. %.3f), largest step %.3f", lo, hi, jump);
+        }
+        // Pitch: a 5 Hz sine at small depth wobbles the period (vibrato) around the note.
+        {
+            Engine o = lfo(4, 0, 5.f, 1.f / 12.f, 120.f);  // ±1 semitone; a low cutoff leaves nearly a sine
+            o.noteOn(57);  // 220 Hz
+            auto x = render(o, size_t(sr));
+            std::vector<double> per; double last = -1;
+            for (size_t i = 1; i < x.size(); ++i) if (x[i - 1] < 0.f && x[i] >= 0.f) { const double t = i - 1 + x[i - 1] / double(x[i - 1] - x[i]); if (last >= 0) per.push_back(t - last); last = t; }
+            double pmin = 1e9, pmax = 0; for (double q : per) if (q > 150 && q < 300) { pmin = std::fmin(pmin, q); pmax = std::fmax(pmax, q); }
+            const double ratio = pmax / pmin;  // ±1 st is about 1.12
+            CHECK(ratio > 1.08 && ratio < 1.16, "LFO to pitch: period ratio %.3f (±1 semitone is 1.122)", ratio);
+        }
+        // All shapes x destinations stay finite and in range; write the demo file.
+        {
+            bool ok = true;
+            for (int sh = 0; sh < 5; ++sh) for (int de = 0; de < 6; ++de) {
+                Engine o = lfo(float(de), float(sh), 7.f, 1.f, 600.f);
+                o.setParam(ae::kMod2Depth, .5f); o.setParam(ae::kMod2Dest, float((de + 1) % 6)); o.setParam(ae::kMod2Shape, float((sh + 2) % 5));
+                o.setParam(ae::kOscbLevel, .5f);
+                o.noteOn(45);
+                for (float v : render(o, 9600)) if (!std::isfinite(v) || std::fabs(v) > 4.f) ok = false;
+            }
+            CHECK(ok, "all LFO shapes x destinations: finite and in range");
+            Engine o; o.init(sr);
+            for (int i = 0; i < 16; ++i) o.setStep(i, ae::Step{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0});
+            o.setParam(ae::kModDest, 0.f); o.setParam(ae::kModShape, 1.f); o.setParam(ae::kModRate, .5f); o.setParam(ae::kModDepth, .6f);
+            o.setParam(ae::kMod2Dest, 4.f); o.setParam(ae::kMod2Shape, 4.f); o.setParam(ae::kMod2Rate, 8.f); o.setParam(ae::kMod2Depth, .1f);
+            render(o, 64); o.play(); writeWav("out/lfo.wav", render(o, size_t(sr * 2)), sr);
+        }
+    }
+
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
     return failures ? 1 : 0;

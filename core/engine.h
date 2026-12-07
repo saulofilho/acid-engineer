@@ -47,6 +47,7 @@ struct Shared {
     int routing = kRouteSeries, os = 1;          // oversampling factor 1, 2 or 4
     float attack = .003f, decay = .3f, sustain = 1.f, release = .036f;
     float levelA = 1.f;   // Osc A into the filter (osc.level / 0.8, so the default is 1)
+    float pitchMul = 1.f; // LFO on pitch: a frequency ratio
     OscbShared ob;        // Osc B
 };
 
@@ -134,6 +135,7 @@ private:
     void startStep();
     void smooth(bool jump);
     bool poly() const { return p_[kVoiceMode] >= .5f; }
+    void stepLfos();   // phase 5a: advance both LFOs one control block, apply them to g_
 
     float p_[kParamCount] = {};
     Step pattern_[kSteps] = {};
@@ -145,6 +147,15 @@ private:
     float smoothCoef_ = 0.f;   // control-rate smoothing pole
     float volCoef_ = 0.f;      // per-sample smoothing pole for the volume
     int ctrl_ = 0;
+
+    // Phase 5a: two global LFOs. Smoothed knob values are kept here, and g_
+    // gets them with the LFOs applied, so the modulation never feeds back into
+    // the smoothing.
+    struct Lfo { double phase = 0.0; float value = 0.f, held = 0.f; };
+    Lfo lfo_[2];
+    uint32_t rnd_ = 22222u;
+    float cutS_ = 420.f, resS_ = 16.f, cut2S_ = 1200.f, obMorphS_ = .5f;
+    float amp_ = 1.f, ampTarget_ = 1.f;   // tremolo gain, glided per sample
 
     // sequencer
     bool playing_ = false, prevSlide_ = false, lastAccent_ = false;

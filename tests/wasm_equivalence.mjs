@@ -22,7 +22,7 @@ for (let pos = 0; pos < total; pos += 128){
 }
 
 let failed = 0;
-function compare(name, path, wasm){
+function compare(name, path, wasm, minSnr = 90){
   const wav = readFileSync(path);
   const native = new Int16Array(wav.buffer, wav.byteOffset+44, (wav.length-44)/2);
   let errSum = 0, sigSum = 0, maxErr = 0;
@@ -31,7 +31,7 @@ function compare(name, path, wasm){
     errSum += e*e; sigSum += nv*nv; maxErr = Math.max(maxErr, Math.abs(e));
   }
   const snr = 10*Math.log10(sigSum/Math.max(errSum, 1e-20));
-  const ok = snr > 90 || maxErr <= 2.5/32767;  // 2 LSB: a decaying tail lowers the SNR, not the audible error
+  const ok = snr > minSnr || maxErr <= 2.5/32767;  // 2 LSB: a decaying tail lowers the SNR, not the audible error
   if (!ok) failed++;
   console.log(`${ok?"ok:  ":"FAIL:"} ${name}: WASM vs native, max error ${maxErr.toExponential(2)}, SNR ${snr === Infinity ? "inf" : snr.toFixed(1)+" dB"}`);
 }
@@ -83,5 +83,19 @@ x.ae_sound_build(0);
   const n = SR*2, out = new Float32Array(n);
   for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
   compare("filters", "out/filters.wav", out);
+}
+
+// Phase 5a: Squelch with a triangle LFO on the cutoff and a random LFO on the pitch.
+{
+  x.ae_init(SR);
+  squelch.forEach(([n,g,a,s], i) => x.ae_set_step(i, n, g, a, s));
+  set("mod.dest", 0); set("mod.shape", 1); set("mod.rate", .5); set("mod.depth", .6);
+  set("mod2.dest", 4); set("mod2.shape", 4); set("mod2.rate", 8); set("mod2.depth", .1);
+  x.ae_process(64); x.ae_play();
+  const n = SR*2, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  // A pitch LFO adds last-bit rounding differences (arm64 fuses multiply-adds,
+  // WASM does not) into the oscillator phase, so this case drifts slowly: 80 dB.
+  compare("lfo", "out/lfo.wav", out, 80);
 }
 process.exit(failed ? 1 : 0);

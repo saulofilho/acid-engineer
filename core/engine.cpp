@@ -107,7 +107,8 @@ float Voice::render(const Shared& g) {
         if (--glideLeft_ == 0) hz_ = glideTo_;
     }
 
-    const double dt = hz_ / g.sr;
+    const float hz = hz_ * g.pitchMul;
+    const double dt = hz / g.sr;
     float x;
     if (g.square) {
         double t2 = phase_ + .5; if (t2 >= 1.0) t2 -= 1.0;
@@ -117,7 +118,7 @@ float Voice::render(const Shared& g) {
     }
     phase_ += dt; if (phase_ >= 1.0) phase_ -= 1.0;
     x *= g.levelA;
-    if (g.ob.level > 0.f) x += g.ob.level * oscb_.render(hz_, g.sr, g.ob);
+    if (g.ob.level > 0.f) x += g.ob.level * oscb_.render(hz, g.sr, g.ob);
 
     float shaped;
     if (os_ == 1) shaped = section(x, g);
@@ -208,15 +209,15 @@ inline int choiceOf(float v) { return int(v + .5f); }
 void Engine::smooth(bool jump) {
     const float c = jump ? 0.f : smoothCoef_;
     const float cut = p_[kFilterCutoff], res = p_[kFilterRes], k = 1.f + p_[kAmpDrive] * 24.f;
-    g_.cutoff = cut + (g_.cutoff - cut) * c;
-    g_.res = res + (g_.res - res) * c;
+    cutS_ = jump ? cut : cut + (cutS_ - cut) * c;
+    resS_ = jump ? res : res + (resS_ - res) * c;
     const float k0 = g_.driveK;
     g_.driveK = k + (g_.driveK - k) * c;
     if (jump || g_.driveK != k0) g_.driveNorm = 1.f / std::tanh(g_.driveK);
     g_.square = p_[kOscWave] >= .5f;
     g_.type1 = choiceOf(p_[kFilterModel]);
     g_.type2 = choiceOf(p_[kFilter2Type]) - 1;
-    g_.cutoff2 = p_[kFilter2Cutoff] + (g_.cutoff2 - p_[kFilter2Cutoff]) * c;
+    cut2S_ = p_[kFilter2Cutoff] + (cut2S_ - p_[kFilter2Cutoff]) * c;
     g_.res2 = p_[kFilter2Res] + (g_.res2 - p_[kFilter2Res]) * c;
     g_.env2 = p_[kFilter2Env];
     g_.routing = choiceOf(p_[kFilter2Routing]);
@@ -234,12 +235,72 @@ void Engine::smooth(bool jump) {
     if (engine != ob.engine) { ob.engine = engine; ob.level = 0.f; }  // a new engine fades in
     ob.table = choiceOf(p_[kOscbTable]);
     ob.source = choiceOf(p_[kOscbSource]);
-    ob.morph = p_[kOscbMorph] + (ob.morph - p_[kOscbMorph]) * c;
+    obMorphS_ = p_[kOscbMorph] + (obMorphS_ - p_[kOscbMorph]) * c;
     ob.shape = p_[kOscbShape] + (ob.shape - p_[kOscbShape]) * c;
     ob.tuneRatio = std::pow(2.f, std::round(p_[kOscbTune]) / 12.f);
     const float lb = p_[kOscbLevel];
     ob.level = lb + (ob.level - lb) * c;
     if (ob.level < 1e-4f && lb == 0.f) ob.level = 0.f;
+    stepLfos();
+}
+
+// Phase 5a. The LFOs use only + and *, so native and WASM agree to the bit:
+// libm's sin and exp2 differ in the last bit between platforms, and a pitch
+// LFO adds that difference up in the oscillator's phase.
+static float sineLfo(double ph) {           // sin(2 pi ph), Bhaskara-style parabola, error < 0.1%
+    const float x = float(ph < .5 ? ph : ph - .5) * 4.f - 1.f;   // -1..1 over each half
+    const float y = 1.f - x * x, v = y * (.775f + .225f * y);
+    return ph < .5 ? v : -v;
+}
+static float exp2Lfo(float x) {             // 2^x for |x| <= 4: integer power times a cubic
+    float k = 1.f;
+    while (x >= .5f) { x -= 1.f; k *= 2.f; }
+    while (x < -.5f) { x += 1.f; k *= .5f; }
+    return k * (1.f + x * (.6931472f + x * (.2402265f + x * .0555041f)));
+}
+// LFO k's shape at phase ph (0..1), -1..1.
+static float lfoShape(int shape, double ph, float held) {
+    switch (shape) {
+        case 1: return float(ph < .5 ? 4.0 * ph - 1.0 : 3.0 - 4.0 * ph);  // triangle
+        case 2: return float(1.0 - 2.0 * ph);                              // saw (falls)
+        case 3: return ph < .5 ? 1.f : -1.f;                               // square
+        case 4: return held;                                               // random: a new value every cycle
+        default: return sineLfo(ph);                                       // sine
+    }
+}
+
+void Engine::stepLfos() {
+    // Each destination's offset at depth 1: cutoff and cutoff2 ±3 octaves,
+    // res ±12 dB, morph ±0.5, pitch ±12 semitones, amp down to silence.
+    float cutOct = 0.f, cut2Oct = 0.f, resAdd = 0.f, morphAdd = 0.f, semis = 0.f, ampMul = 1.f;
+    static const Param kRate[2] = {kModRate, kMod2Rate}, kDepth[2] = {kModDepth, kMod2Depth},
+                         kShape[2] = {kModShape, kMod2Shape}, kDest[2] = {kModDest, kMod2Dest};
+    for (int k = 0; k < 2; ++k) {
+        Lfo& l = lfo_[k];
+        l.phase += double(p_[kRate[k]]) * kControlRate / g_.sr;
+        if (l.phase >= 1.0) {
+            l.phase -= std::floor(l.phase);
+            rnd_ = rnd_ * 1664525u + 1013904223u;
+            l.held = float(rnd_ >> 8) / float(1u << 24) * 2.f - 1.f;
+        }
+        l.value = lfoShape(choiceOf(p_[kShape[k]]), l.phase, l.held);
+        const float d = p_[kDepth[k]], m = l.value * d;
+        if (d <= 0.f) continue;
+        switch (choiceOf(p_[kDest[k]])) {
+            case 0: cutOct += 3.f * m; break;
+            case 1: resAdd += 12.f * m; break;
+            case 2: cut2Oct += 3.f * m; break;
+            case 3: morphAdd += .5f * m; break;
+            case 4: semis += 12.f * m; break;
+            default: ampMul *= 1.f - d * (.5f - .5f * l.value); break;  // 1 at the top, 1 - depth at the bottom
+        }
+    }
+    g_.cutoff = clampf(cutS_ * exp2Lfo(cutOct), 20.f, 18000.f);
+    g_.res = clampf(resS_ + resAdd, 0.f, 24.f);
+    g_.cutoff2 = clampf(cut2S_ * exp2Lfo(cut2Oct), 20.f, 18000.f);
+    g_.ob.morph = clampf(obMorphS_ + morphAdd, 0.f, 1.f);
+    g_.pitchMul = exp2Lfo(semis / 12.f);
+    ampTarget_ = ampMul;
 }
 
 void Engine::trigger0(float hz, float accent, float glideSeconds) {
@@ -353,9 +414,10 @@ void Engine::process(float* out, int n) {
             ctrl_ = kControlRate - 1;
         }
         volume_ = volTarget + (volume_ - volTarget) * volCoef_;
+        amp_ = ampTarget_ + (amp_ - ampTarget_) * volCoef_;
         float sum = 0.f;
         for (Voice& v : v_) sum += v.render(g_);
-        out[i] = sum * volume_;
+        out[i] = sum * volume_ * amp_;
     }
 }
 
