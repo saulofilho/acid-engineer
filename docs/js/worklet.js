@@ -52,7 +52,10 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
     const n = out[0].length, x = this.x;
     x.ae_process(n);
     const buf = new Float32Array(x.memory.buffer, x.ae_buffer(), n);
-    for (let c = 0; c < out.length; c++) out[c].set(buf);
+    // phase 7: stereo after the effects (older builds give the left channel only)
+    const bufR = x.ae_buffer_r ? new Float32Array(x.memory.buffer, x.ae_buffer_r(), n) : buf;
+    out[0].set(buf);
+    for (let c = 1; c < out.length; c++) out[c].set(bufR);
     for (let i = 0; i < n; i++){ this.ring[this.ringPos] = buf[i]; this.ringPos = (this.ringPos+1) % this.ring.length; }
     const count = x.ae_step_count();
     if (count !== this.lastCount){ this.lastCount = count; this.steps.push({i:x.ae_last_step(), acc:!!x.ae_last_accent(), t:currentTime}); }

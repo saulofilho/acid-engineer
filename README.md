@@ -10,7 +10,7 @@ Identity (v0.4, "Fest patchwork"): a psychedelic festival poster that plays. A p
 
 ## Status
 
-**Phase 6, sequencer.** The site and the full interface are built (phase 0), `/play/`
+**Phase 7, effects.** The site and the full interface are built (phase 0), `/play/`
 sounds through the C++ core compiled to WebAssembly (phase 1a), and the same core now runs as a
 JUCE plugin (VST3, AU and standalone) whose window is the same `/play/` page in a WebView (phase 1b).
 Phase 2 gives the core 16 voices (mono or poly), an ADSR amplifier and a second filter, a 4-pole
@@ -29,10 +29,12 @@ rings on the knobs that show where modulation has taken them. Phase 5c adds a th
 (host-automatable) and an eight-route matrix: drag a source (LFO 1–3, Env, Macro 1–4) onto a knob,
 or press the source and then the knob, and set each route's amount. Phase 6 adds swing, a chance
 and a ratchet (1–4 hits) on every step, a per-step mod value that the matrix can route, and an
-arpeggiator (up, down, up-down, random, as played; 1/8 to 1/32; 1–3 octaves). The site has a Style picker (11 looks, each with its own face).
+arpeggiator (up, down, up-down, random, as played; 1/8 to 1/32; 1–3 octaves). Phase 7 makes the
+output stereo and adds two inserts (drive, chorus, EQ, compressor, crush) and a send (an 8-line FDN
+reverb or a tempo-synced ping-pong delay). The site has a Style picker (11 looks, each with its own face).
 The phase 0 Web Audio stand-in is still there: open `/play/?engine=standin`. The learning layer
 grows with the phases: a guided tour inside `/play/` (also in the plugin) with a chapter per phase,
-and a How it works page. Next: phase 7 (effects).
+and a How it works page. Next: phase 8 (visuals).
 
 - [`core/`](core/): the C++ core (`engine.h/.cpp`, the Osc B engines in `engines.h/.cpp`), its WASM C API (`wasm_api.cpp`) and the
   parameter table generated from `params.json` (`params.gen.h`, by `tools/gen_params.py`).

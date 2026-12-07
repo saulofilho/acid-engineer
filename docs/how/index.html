@@ -291,6 +291,18 @@
       <div class="card demo" data-demo="generative"></div>
     </div>
   </section>
+
+  <section class="hsec" id="reverb" aria-labelledby="h-reverb">
+    <div class="sechead"><span class="no">22</span><h2 id="h-reverb">A reverb from delay lines</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p>A room answers a sound with thousands of reflections that get denser and quieter. A <b>feedback delay network</b> imitates that with eight delay lines of different lengths. Each output is mixed into every input (a Hadamard matrix keeps the energy), so the echoes multiply.</p>
+        <p>Every trip round the loop loses a little: the gain sets how long the tail lasts (<b>RT60</b>, the time to fall by 60 dB), and a lowpass in the loop darkens the tail as it goes, as real walls absorb high frequencies first.</p>
+        <p class="mono small">In the core: lines 31–67 ms × Size; gain per line 10^(−3 · length / (rate · RT60)); RT60 from 0.3 to 12 s.</p>
+      </div>
+      <div class="card demo" data-demo="reverb"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

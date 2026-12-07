@@ -275,6 +275,11 @@ void Engine::smooth(bool jump) {
     ob.level = lb + (ob.level - lb) * c;
     if (ob.level < 1e-4f && lb == 0.f) ob.level = 0.f;
     stepLfos();
+    // phase 7: the effects, at control rate
+    ins_[0].set(choiceOf(p_[kIns1Type]), p_[kIns1A], p_[kIns1B], p_[kIns1Mix], g_.sr);
+    ins_[1].set(choiceOf(p_[kIns2Type]), p_[kIns2A], p_[kIns2B], p_[kIns2Mix], g_.sr);
+    send_.set(choiceOf(p_[kSendType]), p_[kSendA], p_[kSendB], p_[kSendTone], p_[kSeqTempo], g_.sr);
+    sendLevel_ = p_[kSendLevel];
 }
 
 // LFO k's shape at phase ph (0..1), -1..1.
@@ -522,7 +527,9 @@ void Engine::arpStep() {
     arpGateOff_ = arpLen_ * p_[kArpGate];
 }
 
-void Engine::process(float* out, int n) {
+void Engine::process(float* out, int n) { process(out, nullptr, n); }
+
+void Engine::process(float* outL, float* outR, int n) {
     const float volTarget = .5f * p_[kAmpVolume];
     for (int i = 0; i < n; ++i) {
         if (playing_) {
@@ -559,7 +566,15 @@ void Engine::process(float* out, int n) {
         amp_ = ampTarget_ + (amp_ - ampTarget_) * volCoef_;
         float sum = 0.f;
         for (Voice& v : v_) sum += v.render(g_);
-        out[i] = sum * volume_ * amp_;
+        float l = sum * volume_ * amp_, r = l;
+        // phase 7: inserts in series, then the send's return added (its tail rings on after Send goes to 0)
+        if (ins_[0].type() > 0) ins_[0].process(l, r);
+        if (ins_[1].type() > 0) ins_[1].process(l, r);
+        float sl, sr;
+        send_.process(.5f * (l + r) * sendLevel_, sl, sr);
+        l += sl; r += sr;
+        outL[i] = l;
+        if (outR) outR[i] = r;
     }
 }
 

@@ -720,6 +720,30 @@ demo("generative", {
   },
 });
 
+/* ---------- phase 7: effects (core/fx.cpp) ---------- */
+demo("reverb", {
+  tour: "reverb",
+  controls: [{id:"sz", label:"Size", min:0, max:1, step:.01, value:.6, fmt:v=>(+v).toFixed(2)},
+             {id:"dc", label:"Decay", min:0, max:1, step:.01, value:.5, fmt:v=>(.3*Math.pow(40,+v)).toFixed(1)+" s"}],
+  params: s => ({"send.type":"reverb", "send.level":.6, "send.a":s.sz, "send.b":s.dc, "send.tone":.6, "amp.release":.05}),
+  listen: note(.25),
+  draw: s => {
+    // The first reflections of the eight lines, then their echoes: a time line of arrivals and the RT60 slope.
+    const ms = [31.3,37.1,41.9,43.7,47.3,53.9,59.3,67.1], size = .3+.7*s.sz, rt = .3*Math.pow(40, +s.dc), T = 1.2;
+    const x0 = 10, x1 = 410, y0 = 14, y1 = 180, xs = t => x0 + (x1-x0)*t/T, ydb = db => y0 + (y1-y0)*Math.min(1, -db/60);
+    let lines = "", r = rng(5);
+    for (let k = 1; k <= 6; k++) ms.forEach((m, i) => {
+      const t = k*m*size/1000 * (1 + (r()-.5)*.25*(k-1)); if (t > T) return;
+      const db = -60*t/rt - 3*(k-1);
+      lines += `<line x1="${f1(xs(t))}" y1="${y1}" x2="${f1(xs(t))}" y2="${f1(ydb(db))}" stroke="${i%2 ? C.pink : C.violet}" stroke-width="2"/>`;
+    });
+    const slope = `<line x1="${xs(0)}" y1="${y0}" x2="${f1(xs(Math.min(T, rt)))}" y2="${f1(ydb(-60*Math.min(T, rt)/rt))}" stroke="${C.ink}" stroke-width="3" stroke-dasharray="6 4"/>`;
+    return svg(`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${lines}${slope}
+      <text x="${x0}" y="200" class="ax">ARRIVALS OVER 1.2 S · DASHED: −60 DB AT RT60 = ${rt.toFixed(1)} S</text>`,
+      H, `Reflections of the eight lines at size ${(+s.sz).toFixed(2)}, decay ${rt.toFixed(1)} s`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

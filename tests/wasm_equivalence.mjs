@@ -123,4 +123,17 @@ x.ae_sound_build(0);
   for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
   compare("seq", "out/seq.wav", out);
 }
+// Phase 7: drive and chorus inserts with a delay send; then the reverb. Both channels.
+for (const [name, setup] of [
+  ["fx", () => { set("ins1.type", 1); set("ins1.a", .5); set("ins2.type", 2); set("ins2.mix", .5); set("send.type", 1); set("send.level", .4); }],
+  ["reverb", () => { set("send.type", 0); set("send.level", .5); set("send.b", .6); }]]){
+  x.ae_init(SR);
+  squelch.forEach(([n,g,a,s], i) => x.ae_set_step(i, n, g, a, s));
+  setup();
+  x.ae_process(64); x.ae_play();
+  const n = SR*2, L = new Float32Array(n), R = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k);
+    L.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); R.set(new Float32Array(x.memory.buffer, x.ae_buffer_r(), k), pos); }
+  compare(name+" L", `out/${name}-l.wav`, L); compare(name+" R", `out/${name}-r.wav`, R);
+}
 process.exit(failed ? 1 : 0);

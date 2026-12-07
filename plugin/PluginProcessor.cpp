@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 6;
+constexpr int kCurrentPhase = 7;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -92,18 +92,19 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // 3. Render, splitting the block at MIDI events.
     float* out = buffer.getWritePointer(0);
+    float* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;  // phase 7: stereo effects
     const int n = buffer.getNumSamples();
     int pos = 0;
     for (const auto meta : midi) {
         const int at = juce::jlimit(0, n, meta.samplePosition);
-        if (at > pos) { engine_.process(out + pos, at - pos); pos = at; }
+        if (at > pos) { engine_.process(out + pos, outR ? outR + pos : nullptr, at - pos); pos = at; }
         const auto m = meta.getMessage();
         if (m.isNoteOn()) engine_.noteOn(m.getNoteNumber());
         else if (m.isNoteOff()) engine_.noteOff(m.getNoteNumber());
         else if (m.isAllNotesOff() || m.isAllSoundOff()) { engine_.stop(); engine_.allNotesOff(); }
     }
-    if (pos < n) engine_.process(out + pos, n - pos);
-    for (int ch = 1; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);
+    if (pos < n) engine_.process(out + pos, outR ? outR + pos : nullptr, n - pos);
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);
 
     // 4. Telemetry.
     cutoff_.store(engine_.cutoffNow());

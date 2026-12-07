@@ -216,7 +216,26 @@ export const CHAPTERS = [{
       text:"With the arp on, a held chord is played one note at a time, in time with Tempo: up, down, up and down, at random, or in the order you pressed the keys. Octaves repeats the run higher.",
       task:"Set Arp to up and hold two or more keys.", done:a=>a.get("arp.mode")==="up" && a.held()>=2 },
     { id:"seq-end", at:"#transport", title:"That is phase 6",
-      text:"Swing, chance, ratchets, a mod value per step and an arpeggiator. Set Arp back to off to play chords again. Next phase: effects." },
+      text:"Swing, chance, ratchets, a mod value per step and an arpeggiator. Set Arp back to off to play chords again. Next chapter: effects." },
+  ]}, {
+  id:"effects", title:"Effects", steps: [
+    { id:"insert", at:P("ins1.type"), title:"An insert",
+      text:"An insert is in the signal's path: everything goes through it. Two inserts run one after the other, then the send. Drive here squares the wave off after the filter, rougher than the Amp's drive because it comes after the volume.",
+      task:"Press Play and set Insert 1 to drive with Drive above 0.6.", done:a=>a.get("ins1.type")==="drive" && a.get("ins1.a")>.6 },
+    { id:"chorus", at:P("ins2.type"), title:"Chorus: one line, wide",
+      text:"A chorus mixes the sound with copies delayed by a few milliseconds that slowly move. Left and right move a quarter cycle apart, so a mono line spreads across the speakers. Listen on headphones.",
+      task:"Set Insert 2 to chorus.", done:a=>a.get("ins2.type")==="chorus" },
+    { id:"comp", at:P("ins1.type"), title:"Squeeze it",
+      text:"A compressor turns loud parts down: above the threshold, every dB in gives 1/ratio dB out. Accents and quiet steps end up close in level, and the line sounds denser.",
+      task:"Set Insert 1 to comp with Threshold above 0.6.", done:a=>a.get("ins1.type")==="comp" && a.get("ins1.a")>.6 },
+    { id:"reverb", at:P("send.level"), title:"A room",
+      text:"The send copies part of the signal into a reverb and adds what comes back. The reverb is eight delay lines feeding each other, losing a little high end each time round, like the walls of a room.",
+      task:"Turn Send above 0.4 with the type on reverb.", done:a=>a.get("send.type")==="reverb" && a.get("send.level")>.4 },
+    { id:"delay", at:P("send.type"), title:"Echoes in time",
+      text:"The delay repeats the line at a note value of the tempo, bouncing between left and right. Feedback sets how many repeats; Tone darkens each one.",
+      task:"Set the send to delay with Feedback above 0.5.", done:a=>a.get("send.type")==="delay" && a.get("send.b")>.5 },
+    { id:"fx-end", at:"#rack", title:"That is phase 7",
+      text:"Two inserts and a send. For the dry acid line: both inserts off and Send at 0. Next phase: visuals." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

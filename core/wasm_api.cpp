@@ -5,6 +5,7 @@
 namespace {
 ae::Engine g_engine;
 float g_buffer[1024];
+float g_bufferR[1024];  // phase 7: the right channel
 ae::Sound g_sound;  // the loaded file: one is enough, the worklet never builds while it renders
 }
 
@@ -28,7 +29,8 @@ void ae_note_off(int midi) { g_engine.noteOff(midi); }
 void ae_play() { g_engine.play(); }
 void ae_stop() { g_engine.stop(); }
 float* ae_buffer() { return g_buffer; }
-void ae_process(int n) { g_engine.process(g_buffer, n > 1024 ? 1024 : n); }
+float* ae_buffer_r() { return g_bufferR; }
+void ae_process(int n) { g_engine.process(g_buffer, g_bufferR, n > 1024 ? 1024 : n); }
 float ae_cutoff() { return g_engine.cutoffNow(); }
 float ae_cutoff2() { return g_engine.cutoff2Now(); }
 float ae_mod(int i) { return g_engine.modNow(i); }  // phase 5b: LFO 1, LFO 2, mod envelope

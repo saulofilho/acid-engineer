@@ -674,6 +674,103 @@ int main() {
         }
     }
 
+    // 55-62. Phase 7: inserts and the send, in stereo.
+    {
+        auto renderLR = [](Engine& en, size_t n, std::vector<float>& L, std::vector<float>& R) {
+            L.assign(n, 0.f); R.assign(n, 0.f);
+            for (size_t p = 0; p < n; p += 128) en.process(L.data() + p, R.data() + p, int(std::min<size_t>(128, n - p))); };
+        auto fxEngine = [&]() { Engine o; o.init(sr);
+            o.setParam(ae::kFilterCutoff, 2000.f); o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kFilterEnv, 0.f);
+            o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpSustain, 1.f); o.setParam(ae::kAmpRelease, .01f);
+            render(o, 9600); return o; };
+        std::vector<float> L, R;
+        {   // Effects off: left and right are the same signal, and the same as the mono output.
+            Engine a = fxEngine(), b = fxEngine();
+            a.noteOn(45); b.noteOn(45);
+            renderLR(a, 9600, L, R); auto m = render(b, 9600);
+            double d = 0; for (size_t i = 0; i < L.size(); ++i) d = std::fmax(d, std::fmax(std::fabs(L[i] - R[i]), std::fabs(L[i] - m[i])));
+            CHECK(d == 0.0, "effects off: L = R = mono (max diff %.2g)", d);
+        }
+        {   // Reverb: a short note leaves a tail, longer with more Decay, different left and right.
+            double tail[2] = {}; double corr = 0;
+            for (int k = 0; k < 2; ++k) {
+                Engine o = fxEngine();
+                o.setParam(ae::kSendType, 0.f); o.setParam(ae::kSendLevel, 1.f); o.setParam(ae::kSendB, k ? .9f : .2f);
+                render(o, 64);
+                o.noteOn(45); renderLR(o, size_t(sr * .1), L, R); o.noteOff(45);
+                renderLR(o, size_t(sr * 1.2), L, R);
+                tail[k] = rmsOf(L, size_t(sr * 1.0), size_t(sr * 1.2));
+                if (k) { double lr = 0, ll = 0, rr = 0; for (size_t i = size_t(sr * .2); i < size_t(sr * .6); ++i) { lr += L[i] * R[i]; ll += L[i] * L[i]; rr += R[i] * R[i]; } corr = lr / std::sqrt(ll * rr); }
+            }
+            CHECK(tail[1] > tail[0] * 5 && tail[1] > 1e-3 && std::fabs(corr) < .5,
+                  "reverb: tail after 1 s %.4f at long decay vs %.5f short; L/R correlation %.2f", tail[1], tail[0], corr);
+        }
+        {   // Delay 1/4 at 120 bpm (0.5 s), ping-pong: the first repeat on the left at 0.5 s, the second on the right at 1 s.
+            Engine o = fxEngine();
+            o.setParam(ae::kSeqTempo, 120.f); o.setParam(ae::kSendType, 1.f); o.setParam(ae::kSendLevel, 1.f);
+            o.setParam(ae::kSendA, .6f); o.setParam(ae::kSendB, .6f); o.setParam(ae::kSendTone, 1.f);
+            render(o, 9600);
+            o.noteOn(57); renderLR(o, size_t(sr * .05), L, R); o.noteOff(57);
+            std::vector<float> L2, R2; renderLR(o, size_t(sr * 1.2), L2, R2);
+            const size_t h = size_t(sr * .45), w = size_t(sr * .1), h2 = size_t(sr * .95);
+            const double l1 = rmsOf(L2, h, h + w), r1 = rmsOf(R2, h, h + w), l2 = rmsOf(L2, h2, h2 + w), r2 = rmsOf(R2, h2, h2 + w);
+            CHECK(l1 > r1 * 10 && r2 > l2 * 10, "delay ping-pong: at 0.5 s L %.4f / R %.5f, at 1 s L %.5f / R %.4f", l1, r1, l2, r2);
+        }
+        auto withIns = [&](int type, float a, float b, float vol, int note) {
+            Engine o = fxEngine();
+            o.setParam(ae::kIns1Type, float(type)); o.setParam(ae::kIns1A, a); o.setParam(ae::kIns1B, b); o.setParam(ae::kIns1Mix, 1.f);
+            o.setParam(ae::kAmpVolume, vol);
+            render(o, 9600); o.noteOn(note); render(o, 4800);
+            std::vector<float> l, r; renderLR(o, 19200, l, r); return std::make_pair(l, r); };
+        {   // Drive: the peak-to-rms ratio falls as the wave squares off.
+            auto clean = withIns(0, 0, 1, .7f, 45), hot = withIns(1, 1.f, 1.f, .7f, 45);
+            auto crest = [&](const std::vector<float>& x) { double pk = 0; for (float v : x) pk = std::fmax(pk, std::fabs(v)); return pk / rmsOf(x, 0, x.size()); };
+            CHECK(crest(hot.first) < crest(clean.first) * .8, "drive: crest factor %.2f vs %.2f clean", crest(hot.first), crest(clean.first));
+        }
+        {   // Compressor at -40 dB, 20:1: 12 dB more in gives much less than 12 dB more out.
+            auto lo = withIns(4, 1.f, 1.f, .25f, 45), hi = withIns(4, 1.f, 1.f, 1.f, 45);
+            const double dIn = 20 * std::log10(4.0), dOut = 20 * std::log10(rmsOf(hi.first, 0, hi.first.size()) / rmsOf(lo.first, 0, lo.first.size()));
+            CHECK(dOut < dIn * .35, "compressor: %.1f dB louder in, %.1f dB louder out", dIn, dOut);
+        }
+        {   // Crush at 3 bits: only a handful of levels.
+            auto c = withIns(5, 1.f, .3f, .7f, 45);
+            std::vector<float> lv; for (float v : c.first) { bool seen = false; for (float u : lv) if (u == v) { seen = true; break; } if (!seen) lv.push_back(v); if (lv.size() > 64) break; }
+            CHECK(lv.size() <= 17, "crush at 3 bits: %zu distinct levels", lv.size());
+        }
+        {   // EQ low shelf +12 dB lifts a low note; chorus makes left and right differ.
+            auto flat = withIns(3, .5f, .5f, .5f, 33), low = withIns(3, 1.f, .5f, .5f, 33);
+            const double g = 20 * std::log10(rmsOf(low.first, 0, low.first.size()) / rmsOf(flat.first, 0, flat.first.size()));
+            auto ch = withIns(2, .5f, 1.f, .5f, 45);
+            double d = 0; for (size_t i = 0; i < ch.first.size(); ++i) d = std::fmax(d, std::fabs(ch.first[i] - ch.second[i]));
+            CHECK(g > 4.0 && d > .01, "eq low +12 dB: a low A %.1f dB louder; chorus L/R differ by up to %.3f", g, d);
+        }
+        {   // Every insert type in both slots with both sends: finite and in range.
+            bool ok = true;
+            for (int t1 = 0; t1 < 6; ++t1) for (int st = 0; st < 2; ++st) {
+                Engine o = fxEngine();
+                o.setParam(ae::kIns1Type, float(t1)); o.setParam(ae::kIns2Type, float((t1 + 2) % 6)); o.setParam(ae::kIns1A, .9f); o.setParam(ae::kIns2B, .9f);
+                o.setParam(ae::kSendType, float(st)); o.setParam(ae::kSendLevel, 1.f); o.setParam(ae::kSendB, 1.f);
+                o.noteOn(45); renderLR(o, 9600, L, R);
+                for (size_t i = 0; i < L.size(); ++i) if (!std::isfinite(L[i]) || !std::isfinite(R[i]) || std::fabs(L[i]) > 4.f || std::fabs(R[i]) > 4.f) ok = false;
+            }
+            CHECK(ok, "all insert types x sends: finite and in range");
+        }
+        {
+            Engine o; o.init(sr);
+            for (int i = 0; i < 16; ++i) o.setStep(i, ae::Step{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0});
+            o.setParam(ae::kIns1Type, 1.f); o.setParam(ae::kIns1A, .5f);
+            o.setParam(ae::kIns2Type, 2.f); o.setParam(ae::kIns2Mix, .5f);
+            o.setParam(ae::kSendType, 1.f); o.setParam(ae::kSendLevel, .4f);
+            render(o, 64); o.play(); renderLR(o, size_t(sr * 2), L, R);
+            writeWav("out/fx-l.wav", L, sr); writeWav("out/fx-r.wav", R, sr);
+            Engine v; v.init(sr);
+            for (int i = 0; i < 16; ++i) v.setStep(i, ae::Step{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0});
+            v.setParam(ae::kSendType, 0.f); v.setParam(ae::kSendLevel, .5f); v.setParam(ae::kSendB, .6f);
+            render(v, 64); v.play(); renderLR(v, size_t(sr * 2), L, R);
+            writeWav("out/reverb-l.wav", L, sr); writeWav("out/reverb-r.wav", R, sr);
+        }
+    }
+
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
     return failures ? 1 : 0;

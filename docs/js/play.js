@@ -18,7 +18,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 6;
+const LIVE = engine instanceof StandInEngine ? 0 : 7;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -152,7 +152,9 @@ const MODULES = [
   {id:"amp",    title:"Amp",    kind:"tri",     pair:["green","yellow"], scope:true},
   {id:"mod",    title:"Mod",    kind:"sq",      pair:["orange","violet"]},
   {id:"macro",  title:"Macros", kind:"saw",     pair:["yellow","violet"]},
-  {id:"fx",     title:"FX",     kind:"stripes", pair:["pink","yellow"]},
+  {id:"ins1",   title:"Insert 1", kind:"stripes", pair:["pink","yellow"]},
+  {id:"ins2",   title:"Insert 2", kind:"check",   pair:["red","sky"]},
+  {id:"send",   title:"Send",   kind:"rings",   pair:["blue","pink"]},
 ];
 function moduleHead(el, kind, pair, seed){
   const t = makeTile({x:0,y:0,w:420,h:44}, kind, pair, "sky", seed);

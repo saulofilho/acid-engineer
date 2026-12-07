@@ -23,6 +23,7 @@
 #include "params.gen.h"
 #include "engines.h"
 #include "filters.h"
+#include "fx.h"
 
 namespace ae {
 
@@ -130,7 +131,8 @@ public:
     bool playing() const { return playing_; }
 
     // Render n mono samples into out.
-    void process(float* out, int n);
+    void process(float* out, int n);                // mono: the left channel
+    void process(float* outL, float* outR, int n);  // phase 7: stereo, after the effects
 
     // Telemetry for the UI.
     float cutoffNow() const { return v_[lastVoice_].cutoffNow(); }
@@ -171,6 +173,11 @@ private:   // phase 5a: advance both LFOs one control block, apply them to g_
     uint32_t rnd_ = 22222u;
     float cutS_ = 420.f, resS_ = 16.f, cut2S_ = 1200.f, obMorphS_ = .5f;
     float amp_ = 1.f, ampTarget_ = 1.f;   // tremolo gain, glided per sample
+
+    // phase 7: two inserts in series, then the send (reverb or delay)
+    Insert ins_[2];
+    Send send_;
+    float sendLevel_ = 0.f;
 
     // sequencer
     bool playing_ = false, prevSlide_ = false, lastAccent_ = false;
