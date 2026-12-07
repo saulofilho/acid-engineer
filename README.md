@@ -57,9 +57,10 @@ and a How it works page. What is left is listed under "Not yet" in each phase of
   a time and waits for each task ([`docs/js/tour.js`](docs/js/tour.js)); `/play/?tour=<step>`
   opens it at a step.
 - [`docs/paper/`](docs/paper/index.html): the technical paper, *ACID ENGINEER: One Synthesizer Core,
-  Two Shells, and a Filter With a Face* ([PDF](docs/paper/acid-engineer-paper.pdf), 5 pages, SIGGRAPH
-  style): the voice, the two shells, the equivalence test, CPU cost, and the face measured against
-  the core (it is true within 0.14 dB for every type but the ladder at full scale, which is off by
+  Two Shells, and a Filter With a Face* ([PDF](docs/paper/acid-engineer-paper.pdf), 7 pages, SIGGRAPH
+  style), updated for all ten phases: the voice, modulation, sequencer and effects, the wavetable and
+  spectrum views drawn from the core, the presets checked through WASM, MPE, the two shells, the
+  equivalence test (16 renders), CPU cost, and the face measured against the core (it is true within 0.14 dB for every type but the ladder at full scale, which is off by
   11.5 dB). Built with [paper-kit](https://github.com/saulofilho/paper-kit); see "The paper" below.
 - [`docs/how/`](docs/how/index.html): How it works. Oscillator, filter, envelope, drive, accent
   and slide, sequencer, ladder, ADSR, voices; each with a live demo drawn from the core's formulas and played by the

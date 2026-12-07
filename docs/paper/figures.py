@@ -6,6 +6,9 @@ Run `make paper-measure` first: it writes build/paper/ with
   mouth.json       the face's drawn curves on the same frequencies (tools/paper_mouth.mjs)
   bench-wasm.json  CPU cost of the WASM core in Node (tools/paper_bench.mjs)
   checks.log       the native tests' output, equiv.log the WASM-vs-native test's output
+  visuals.json     wavetable frames and two spectra from the WASM core (tools/paper_visuals.mjs)
+  presets.log      every factory preset rendered through the WASM core (tools/check_presets.mjs)
+  profile.log      CPU per kind of patch, native (tools/profile.cpp)
 The rest is read from the repository (params.json, tour.js, the How it works page, the .wasm).
 Uses paper-kit's figures.py (KIT env, default ../paper-kit). Standard library only.
 """
@@ -41,6 +44,7 @@ def read(path):
 
 M, MOUTH, W = load("measure.json"), load("mouth.json"), load("bench-wasm.json")
 CHECKS, EQUIV = read("build/paper/checks.log"), read("build/paper/equiv.log")
+VIS, PRESETS, PROFILE = load("visuals.json"), read("build/paper/presets.log"), read("build/paper/profile.log")
 
 
 # ------------------------------------------------------------------ helpers
@@ -280,11 +284,11 @@ def fig_cpu():
 
 # ------------------------------------------------------------------ figure 7: WASM vs native
 def fig_equiv():
-    rows = re.findall(r"ok:\s+(\S+): WASM vs native, max error ([\d.e+-]+), SNR ([\d.]+) dB", EQUIV)
-    f = Fig(340, 170)
+    rows = re.findall(r"ok:\s+(.+?): WASM vs native, max error ([\d.e+-]+), SNR ([\d.]+) dB", EQUIV)
+    f = Fig(340, 220)
     names = [r[0] for r in rows]
     vals = [float(r[2]) for r in rows]
-    x0, x1, y0, y1 = 82, 300, 12, 150
+    x0, x1, y0, y1 = 82, 300, 12, 198
     top = 120
     sx = lambda v: x0 + (x1 - x0) * v / top
     bh = (y1 - y0) / len(rows)
@@ -299,8 +303,89 @@ def fig_equiv():
         f.text(sx(v) + 3, y + bh * .5, f"{v:.1f}", 7, "start")
     f.text((x0 + x1) / 2, y1 + 19, "SNR of the WASM render against the native one, dB", 7.5, "middle", fill=GREY)
     f.save(os.path.join(OUT, "equiv.svg"))
-    NUM["equiv"] = {n: {"snr_db": float(s), "max_err": float(e)} for n, e, s in rows}
+    NUM["equiv"] = {n.replace(" ", "_"): {"snr_db": float(s), "max_err": float(e)} for n, e, s in rows}
+    NUM["equiv_min_snr_db"] = min(float(r[2]) for r in rows)
+    NUM["equiv_over90"] = sum(1 for r in rows if float(r[2]) >= 90)
     NUM["equiv_renders"] = len(rows)
+
+
+# ------------------------------------------------------------------ figure: phase 8, what the screens draw
+def fig_visuals():
+    f = Fig(680, 190)
+    # (a) the acid table's eight frames, stacked as /play/ draws them; the frame Morph 0.5 plays in pink
+    fr = VIS["tables"]["acid"]
+    f.text(20, 12, "(a) the acid wavetable, eight frames from the core", 8.5, "start", "bold")
+    ox, oy, x0, w, base, amp = 18, -12, 30, 180, 150, 26
+    at = lambda k, i, y: (x0 + k * ox + i / 127 * w, base + k * oy - y * amp)
+    pos = .5 * 7
+    for k in range(7, -1, -1):
+        pts = [at(k, i, y) for i, y in enumerate(fr[k])]
+        d = " ".join(("M" if i == 0 else "L") + f"{a:.1f},{b:.1f}" for i, (a, b) in enumerate(pts))
+        f.add(f"<path d='{d}' stroke='{GREY if k % 2 else INK}' stroke-width='.9' fill='none'/>")
+    k0, t = int(pos), pos - int(pos)
+    mid = [at(k0 + t, i, a * (1 - t) + b * t) for i, (a, b) in enumerate(zip(fr[k0], fr[k0 + 1]))]
+    d = " ".join(("M" if i == 0 else "L") + f"{a:.1f},{b:.1f}" for i, (a, b) in enumerate(mid))
+    f.add(f"<path d='{d}' stroke='{PINK}' stroke-width='2' fill='none'/>")
+    f.text(x0, 182, "frame 1 (front) … frame 8 (back); pink: Morph 0.5", 7, fill=GREY)
+    # (b) the spectrum view: a held A2 (110 Hz), cutoff 200 Hz and 2 kHz
+    n, rate = VIS["n"], VIS["rate"]
+    freqs = [(k + 1) * rate / n for k in range(n // 2 - 1)]
+    keep = [i for i, fq in enumerate(freqs) if 30 <= fq <= 16000]
+    F = [freqs[i] for i in keep]
+    sx = logx(30, 16000, 380, 660)
+    sy = panel(f, 380, 18, 280, 140, "(b) the spectrum view: A2 (110 Hz), 1024 points, Hann", -96, 0, F, sx,
+               [100, 1000, 10000], "Hz")
+    for cut, col in (("2000", ACC), ("200", PINK)):
+        curve(f, F, [VIS["spectra"][cut][i] for i in keep], sx, sy, col, .9)
+    legend_row(f, 660, 186, [("cutoff 2 kHz", ACC, ""), ("cutoff 200 Hz", PINK, "")])
+    f.save(os.path.join(OUT, "visuals.svg"))
+
+    def at_hz(cut, hz):
+        k = round(hz * n / rate) - 1
+        return max(VIS["spectra"][cut][max(0, k - 2):k + 3])
+    NUM["spec_1100_closed_db"], NUM["spec_1100_open_db"] = round(at_hz("200", 1100), 1), round(at_hz("2000", 1100), 1)
+    NUM["spec_bin_hz"] = round(rate / n, 1)
+
+
+# ------------------------------------------------------------------ figure: the factory presets' levels
+CATS = ["acid", "bass", "lead", "pad", "keys", "pluck", "fx", "seq", "init"]
+def fig_presets():
+    idx = json.loads(read("docs/presets/index.json"))
+    cat = {e["name"]: next(t for t in CATS if t in e["tags"]) for e in idx}
+    rows = re.findall(r"^(?:FAIL )?(.+?)\s+(seq|keys)\s+([\d.]+)\s+([-\d.]+)\s+([\d.]+)$", PRESETS, re.M)
+    f = Fig(340, 200)
+    x0, x1, y0, y1 = 40, 330, 170, 16
+    lo, hi = -40, 0
+    sy = lambda v: y0 - (y0 - y1) * (v - lo) / (hi - lo)
+    for v in range(lo, hi + 1, 10):
+        f.line(x0, sy(v), x1, sy(v), INK if v == hi else LIGHT, .5)
+        f.text(x0 - 4, sy(v) + 3, str(v), 7.5, "end", fill=GREY)
+    f.text(x0 - 4, y1 - 6, "dBFS: dot = RMS, tick = peak", 7.5, "start", fill=GREY)
+    cats = [c for c in CATS if c in cat.values()]
+    slot = (x1 - x0) / len(cats)
+    for j, c in enumerate(cats):
+        members = [r for r in rows if cat[r[0]] == c]
+        for k, r in enumerate(members):
+            x = x0 + slot * j + slot * (k + 1) / (len(members) + 1)
+            rms, peak = float(r[3]), 20 * math.log10(float(r[2]))
+            f.line(x, sy(peak), x, sy(rms), LIGHT, .6)
+            f.add(f"<circle cx='{x:.1f}' cy='{sy(rms):.1f}' r='2' fill='{PINK if r[1] == 'keys' else ACC}'/>")
+            f.line(x - 2, sy(peak), x + 2, sy(peak), INK, .8)
+        f.text(x0 + slot * j + slot / 2, y0 + 12, c, 7.5, "middle")
+    f.text((x0 + x1) / 2, y0 + 26, "52 factory presets by first tag; pink: played as a held chord", 7.5, "middle", fill=GREY)
+    f.save(os.path.join(OUT, "presets.svg"))
+    rms = [float(r[3]) for r in rows]
+    peaks = [float(r[2]) for r in rows]
+    NUM.update({"presets": len(rows), "preset_rms_min_db": min(rms), "preset_rms_max_db": max(rms),
+                "preset_peak_max": max(peaks), "preset_peak_max_dbfs": round(20 * math.log10(max(peaks)), 1)})
+
+
+def profile():
+    rows = re.findall(r"^(.+?)\s+([\d.]+)%$", PROFILE, re.M)
+    slugs = ["seq", "v1_ladder", "v16", "v16_ladder", "wavetable", "harmonic", "granular", "modal", "formant",
+             "ladder4x", "mod", "fx", "worst"]
+    assert len(rows) == len(slugs), rows
+    NUM["profile"] = {k: float(v) for k, (_, v) in zip(slugs, rows)}
 
 
 # ------------------------------------------------------------------ plain numbers for the text
@@ -311,7 +396,8 @@ def counts():
         by[p["phase"]] = by.get(p["phase"], 0) + 1
     NUM["params_total"] = len(P)
     NUM["params_by_phase"] = {str(k): v for k, v in sorted(by.items())}
-    NUM["params_live"] = sum(v for k, v in by.items() if k <= 4)
+    NUM["params_live"] = len(P)
+    NUM["params_matrix"] = sum(1 for p in P if p["id"].startswith("mx."))
     tour = read("docs/js/tour.js")
     NUM["tour_steps"] = len(re.findall(r"^\s*\{ id:", tour, re.M))
     NUM["tour_chapters"] = re.findall(r'^\s*id: ?"[a-z]+", title: ?"([^"]+)"', tour, re.M)
@@ -319,7 +405,7 @@ def counts():
     NUM["native_checks"] = len(re.findall(r"^ok:", CHECKS, re.M))
     NUM["native_failures"] = len(re.findall(r"^FAIL", CHECKS, re.M))
     NUM["styles"] = len(re.findall(r'^\s*\{id:"[a-z0-9]+", name:', read("docs/js/themes.js"), re.M))
-    for name in ("core/engine.cpp", "core/engines.cpp", "core/filters.cpp", "core/engine.h", "core/engines.h", "core/filters.h"):
+    for name in ("core/engine.cpp", "core/engines.cpp", "core/filters.cpp", "core/fx.cpp", "core/engine.h", "core/engines.h", "core/filters.h", "core/fx.h"):
         NUM.setdefault("core_lines", 0)
         NUM["core_lines"] += read(name).count("\n")
     m = re.search(r"oversampling: aliasing ([-\d.]+) dB at 1x", CHECKS)
@@ -334,5 +420,8 @@ if __name__ == "__main__":
     fig_alias()
     fig_cpu()
     fig_equiv()
+    fig_visuals()
+    fig_presets()
+    profile()
     counts()
     save_numbers(os.path.join(OUT, "numbers.json"), NUM)

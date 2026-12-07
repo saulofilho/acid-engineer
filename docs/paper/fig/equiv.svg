@@ -1,41 +1,62 @@
-<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 170' width='340' height='170' font-family='Helvetica Neue, Helvetica, Arial, sans-serif' font-size='10' fill='#111'>
-<line x1='82.00' y1='12.00' x2='82.00' y2='150.00' stroke='#111' stroke-width='0.5'/>
-<text x='82.0' y='160.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >0</text>
-<line x1='136.50' y1='12.00' x2='136.50' y2='150.00' stroke='#ddd' stroke-width='0.5'/>
-<text x='136.5' y='160.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >30</text>
-<line x1='191.00' y1='12.00' x2='191.00' y2='150.00' stroke='#ddd' stroke-width='0.5'/>
-<text x='191.0' y='160.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >60</text>
-<line x1='245.50' y1='12.00' x2='245.50' y2='150.00' stroke='#ddd' stroke-width='0.5'/>
-<text x='245.5' y='160.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >90</text>
-<line x1='300.00' y1='12.00' x2='300.00' y2='150.00' stroke='#ddd' stroke-width='0.5'/>
-<text x='300.0' y='160.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >120</text>
-<line x1='245.50' y1='10.00' x2='245.50' y2='150.00' stroke='#F71B9C' stroke-width='0.8' stroke-dasharray='3 2'/>
-<rect x='82.00' y='14.76' width='182.76' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='22.4' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >squelch</text>
-<text x='267.8' y='22.4' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.6</text>
-<rect x='82.00' y='30.09' width='181.85' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='37.8' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >wavetable</text>
-<text x='266.8' y='37.8' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.1</text>
-<rect x='82.00' y='45.43' width='168.59' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='53.1' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >harmonic</text>
-<text x='253.6' y='53.1' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >92.8</text>
-<rect x='82.00' y='60.76' width='179.49' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='68.4' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >granular</text>
-<text x='264.5' y='68.4' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >98.8</text>
-<rect x='82.00' y='76.09' width='130.07' height='9.81' rx='0' fill='#FF5400' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='83.8' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >modal</text>
-<text x='215.1' y='83.8' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >71.6</text>
-<rect x='82.00' y='91.43' width='173.49' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='99.1' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >sample</text>
-<text x='258.5' y='99.1' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >95.5</text>
-<rect x='82.00' y='106.76' width='182.21' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='114.4' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >granular-file</text>
-<text x='267.2' y='114.4' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.3</text>
-<rect x='82.00' y='122.09' width='183.12' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='129.8' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >wavetable-file</text>
-<text x='268.1' y='129.8' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.8</text>
-<rect x='82.00' y='137.43' width='188.57' height='9.81' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
-<text x='78.0' y='145.1' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >filters</text>
-<text x='273.6' y='145.1' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >103.8</text>
-<text x='191.0' y='169.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >SNR of the WASM render against the native one, dB</text>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 220' width='340' height='220' font-family='Helvetica Neue, Helvetica, Arial, sans-serif' font-size='10' fill='#111'>
+<line x1='82.00' y1='12.00' x2='82.00' y2='198.00' stroke='#111' stroke-width='0.5'/>
+<text x='82.0' y='208.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >0</text>
+<line x1='136.50' y1='12.00' x2='136.50' y2='198.00' stroke='#ddd' stroke-width='0.5'/>
+<text x='136.5' y='208.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >30</text>
+<line x1='191.00' y1='12.00' x2='191.00' y2='198.00' stroke='#ddd' stroke-width='0.5'/>
+<text x='191.0' y='208.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >60</text>
+<line x1='245.50' y1='12.00' x2='245.50' y2='198.00' stroke='#ddd' stroke-width='0.5'/>
+<text x='245.5' y='208.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >90</text>
+<line x1='300.00' y1='12.00' x2='300.00' y2='198.00' stroke='#ddd' stroke-width='0.5'/>
+<text x='300.0' y='208.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >120</text>
+<line x1='245.50' y1='10.00' x2='245.50' y2='198.00' stroke='#F71B9C' stroke-width='0.8' stroke-dasharray='3 2'/>
+<rect x='82.00' y='14.09' width='182.76' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='19.9' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >squelch</text>
+<text x='267.8' y='19.9' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.6</text>
+<rect x='82.00' y='25.72' width='181.85' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='31.5' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >wavetable</text>
+<text x='266.8' y='31.5' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.1</text>
+<rect x='82.00' y='37.34' width='168.59' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='43.2' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >harmonic</text>
+<text x='253.6' y='43.2' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >92.8</text>
+<rect x='82.00' y='48.97' width='179.49' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='54.8' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >granular</text>
+<text x='264.5' y='54.8' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >98.8</text>
+<rect x='82.00' y='60.59' width='130.07' height='7.44' rx='0' fill='#FF5400' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='66.4' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >modal</text>
+<text x='215.1' y='66.4' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >71.6</text>
+<rect x='82.00' y='72.22' width='173.49' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='78.0' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >sample</text>
+<text x='258.5' y='78.0' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >95.5</text>
+<rect x='82.00' y='83.84' width='182.21' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='89.7' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >granular-file</text>
+<text x='267.2' y='89.7' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.3</text>
+<rect x='82.00' y='95.47' width='183.12' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='101.3' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >wavetable-file</text>
+<text x='268.1' y='101.3' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.8</text>
+<rect x='82.00' y='107.09' width='188.57' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='112.9' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >filters</text>
+<text x='273.6' y='112.9' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >103.8</text>
+<rect x='82.00' y='118.72' width='148.78' height='7.44' rx='0' fill='#FF5400' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='124.5' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >lfo</text>
+<text x='233.8' y='124.5' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >81.9</text>
+<rect x='82.00' y='130.34' width='175.13' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='136.2' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >matrix</text>
+<text x='260.1' y='136.2' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >96.4</text>
+<rect x='82.00' y='141.97' width='180.94' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='147.8' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >seq</text>
+<text x='265.9' y='147.8' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >99.6</text>
+<rect x='82.00' y='153.59' width='177.67' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='159.4' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >fx L</text>
+<text x='262.7' y='159.4' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >97.8</text>
+<rect x='82.00' y='165.22' width='182.03' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='171.0' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >fx R</text>
+<text x='267.0' y='171.0' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >100.2</text>
+<rect x='82.00' y='176.84' width='179.12' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='182.7' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >reverb L</text>
+<text x='264.1' y='182.7' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >98.6</text>
+<rect x='82.00' y='188.47' width='179.85' height='7.44' rx='0' fill='#7A00D6' stroke='none' stroke-width='0.6'/>
+<text x='78.0' y='194.3' font-size='7.5' text-anchor='end' font-weight='normal' fill='#111' >reverb R</text>
+<text x='264.9' y='194.3' font-size='7' text-anchor='start' font-weight='normal' fill='#111' >99.0</text>
+<text x='191.0' y='217.0' font-size='7.5' text-anchor='middle' font-weight='normal' fill='#888' >SNR of the WASM render against the native one, dB</text>
 </svg>

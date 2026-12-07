@@ -85,6 +85,10 @@ paper-measure: build/native_test $(WASM)
 	node tools/paper_bench.mjs > build/paper/bench-wasm.json
 	./build/native_test > build/paper/checks.log
 	node tests/wasm_equivalence.mjs > build/paper/equiv.log
+	$(CXX) $(CXXFLAGS) -O3 -o build/profile tools/profile.cpp $(CORE)
+	./build/profile > build/paper/profile.log
+	node tools/check_presets.mjs > build/paper/presets.log
+	node tools/paper_visuals.mjs > build/paper/visuals.json
 
 # Figure 1: the top row of /play/ captured headless (serve docs/ on port 8891 first).
 paper-shot:
