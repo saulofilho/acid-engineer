@@ -3,7 +3,7 @@
 
 namespace {
 // Only parameters the core already plays are exposed to the host.
-constexpr int kCurrentPhase = 5;
+constexpr int kCurrentPhase = 6;
 bool exposed(int i) { return ae::kParams[i].phase <= kCurrentPhase; }
 
 juce::NormalisableRange<float> rangeFor(const ae::ParamInfo& p) {
@@ -74,7 +74,8 @@ void AcidProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
     cmdFifo_.read(cmdFifo_.getNumReady()).forEach([this](int idx) {
         const Command& c = cmds_[size_t(idx)];
         switch (c.type) {
-            case kStep: engine_.setStep(c.a, ae::Step{c.b, c.c != 0, c.d != 0, c.e != 0}); break;
+            case kStep: { ae::Step st{c.b, c.c != 0, c.d != 0, c.e != 0}; st.prob = c.f; st.ratchet = c.g; st.mod = float(c.h) / 1000.f;
+                          engine_.setStep(c.a, st); break; }
             case kNoteOn: engine_.noteOn(c.a); break;
             case kNoteOff: engine_.noteOff(c.a); break;
             case kPlay: engine_.play(); break;
@@ -127,8 +128,16 @@ void AcidProcessor::push(Command c) {
 void AcidProcessor::pushPattern() {
     for (int i = 0; i < ae::kSteps; ++i) {
         const auto& s = pattern_[size_t(i)];
-        push({kStep, i, s.note, s.gate, s.accent, s.slide});
+        push({kStep, i, s.note, s.gate, s.accent, s.slide, s.prob, s.ratchet, int(std::lround(s.mod * 1000.f))});
     }
+}
+// Phase 6: a step from the page or the saved state, with its chance, ratchet and mod value.
+static ae::Step stepFrom(const juce::var& m) {
+    ae::Step s{juce::jlimit(0, 24, int(m["n"])), bool(m["g"]), bool(m["a"]), bool(m["s"])};
+    s.prob = m.hasProperty("p") ? juce::jlimit(0, 100, int(m["p"])) : 100;
+    s.ratchet = m.hasProperty("r") ? juce::jlimit(1, 4, int(m["r"])) : 1;
+    s.mod = m.hasProperty("m") ? juce::jlimit(0.f, 1.f, float(double(m["m"]))) : 0.f;
+    return s;
 }
 
 void AcidProcessor::handleUiMessage(const juce::var& m) {
@@ -143,9 +152,9 @@ void AcidProcessor::handleUiMessage(const juce::var& m) {
     } else if (type == "step") {
         const int i = int(m["i"]);
         if (i >= 0 && i < ae::kSteps) {
-            pattern_[size_t(i)] = ae::Step{int(m["n"]), bool(m["g"]), bool(m["a"]), bool(m["s"])};
+            pattern_[size_t(i)] = stepFrom(m);
             const auto& s = pattern_[size_t(i)];
-            push({kStep, i, s.note, s.gate, s.accent, s.slide});
+            push({kStep, i, s.note, s.gate, s.accent, s.slide, s.prob, s.ratchet, int(std::lround(s.mod * 1000.f))});
         }
     } else if (type == "note") {
         push({bool(m["on"]) ? kNoteOn : kNoteOff, int(m["m"]), 0, 0, 0, 0});
@@ -210,6 +219,7 @@ juce::var AcidProcessor::stateForUi() const {
         auto* o = new juce::DynamicObject();
         o->setProperty("n", s.note); o->setProperty("g", s.gate ? 1 : 0);
         o->setProperty("a", s.accent ? 1 : 0); o->setProperty("s", s.slide ? 1 : 0);
+        o->setProperty("p", s.prob); o->setProperty("r", s.ratchet); o->setProperty("m", s.mod);
         pattern.add(juce::var(o));
     }
     root->setProperty("format", "acid-engineer-preset");
@@ -283,6 +293,7 @@ void AcidProcessor::getStateInformation(juce::MemoryBlock& dest) {
         juce::ValueTree st("STEP");
         st.setProperty("n", s.note, nullptr); st.setProperty("g", s.gate, nullptr);
         st.setProperty("a", s.accent, nullptr); st.setProperty("s", s.slide, nullptr);
+        st.setProperty("p", s.prob, nullptr); st.setProperty("r", s.ratchet, nullptr); st.setProperty("m", s.mod, nullptr);
         pattern.appendChild(st, nullptr);
     }
     state.removeChild(state.getChildWithName("PATTERN"), nullptr);
@@ -309,7 +320,11 @@ void AcidProcessor::setStateInformation(const void* data, int size) {
     const auto pattern = state.getChildWithName("PATTERN");
     for (int i = 0; i < juce::jmin(ae::kSteps, pattern.getNumChildren()); ++i) {
         const auto st = pattern.getChild(i);
-        pattern_[size_t(i)] = ae::Step{juce::jlimit(0, 24, int(st["n"])), bool(st["g"]), bool(st["a"]), bool(st["s"])};
+        ae::Step s{juce::jlimit(0, 24, int(st["n"])), bool(st["g"]), bool(st["a"]), bool(st["s"])};
+        s.prob = st.hasProperty("p") ? juce::jlimit(0, 100, int(st["p"])) : 100;
+        s.ratchet = st.hasProperty("r") ? juce::jlimit(1, 4, int(st["r"])) : 1;
+        s.mod = st.hasProperty("m") ? juce::jlimit(0.f, 1.f, float(st["m"])) : 0.f;
+        pattern_[size_t(i)] = s;
     }
     presetName_ = state.getProperty("presetName", "Untitled").toString();
     state.removeChild(pattern, nullptr);

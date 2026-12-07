@@ -338,8 +338,10 @@ void Engine::stepLfos() {
         if (src == 0 || amt == 0.f) continue;
         const int dest = choiceOf(p_[r[1]]);
         if (src == 4) { g_.envTo[dest] += amt; continue; }
-        const float x = src <= 3 ? lfo_[src - 1].value : p_[kMacro[src - 5]] * 2.f - 1.f;  // as bipolar
-        const float u = src <= 3 ? .5f + .5f * x : p_[kMacro[src - 5]];                   // as 0..1
+        // LFOs are bipolar; macros and the step value (phase 6) count 0..1.
+        const float uni = src == 9 ? stepMod_ : src >= 5 ? p_[kMacro[src - 5]] : 0.f;
+        const float x = src <= 3 ? lfo_[src - 1].value : uni * 2.f - 1.f;  // as bipolar
+        const float u = src <= 3 ? .5f + .5f * x : uni;                    // as 0..1
         const float m = src <= 3 ? amt * x : amt * u;
         switch (dest) {
             case 0: cutOct += 3.f * m; break;
@@ -366,6 +368,13 @@ void Engine::trigger0(float hz, float accent, float glideSeconds) {
 }
 
 void Engine::noteOn(int midi) {
+    if (arpMode() != 0) {  // the arpeggiator plays the held keys in time instead
+        for (int i = 0; i < arpN_; ++i) if (arpHeld_[i] == midi) return;
+        if (arpN_ == kMaxHeld) return;
+        if (arpN_ == 0) { arpIdx_ = 0; arpPos_ = arpLen_ = 1.0; }  // the first key starts it at once
+        arpHeld_[arpN_++] = midi;
+        return;
+    }
     const float hz = hzForSemis(float(midi - 33));
     if (!poly()) {
         const bool legato = heldN_ > 0;
@@ -392,6 +401,11 @@ void Engine::noteOn(int midi) {
 }
 
 void Engine::noteOff(int midi) {
+    if (arpN_ > 0) {
+        int k = 0;
+        for (int i = 0; i < arpN_; ++i) if (arpHeld_[i] != midi) arpHeld_[k++] = arpHeld_[i];
+        if (k != arpN_) { arpN_ = k; if (arpN_ == 0) { v_[1].release(g_); arpGateOff_ = -1.0; } return; }
+    }
     if (!poly()) {
         int k = 0;
         for (int i = 0; i < heldN_; ++i) if (held_[i] != midi) held_[k++] = held_[i];
@@ -406,6 +420,7 @@ void Engine::noteOff(int midi) {
 
 void Engine::allNotesOff() {
     heldN_ = 0;
+    arpN_ = 0;
     for (int i = 1; i < kVoices; ++i) { v_[i].release(g_); v_[i].midi = -1; }
     if (!playing_) v_[0].release(g_);
 }
@@ -434,24 +449,77 @@ void Engine::stop() {
 }
 
 void Engine::startStep() {
-    samplesPerStep_ = g_.sr * 60.0 / p_[kSeqTempo] / 4.0;
+    // Phase 6: swing makes even steps longer and odd steps shorter by the same
+    // amount, so the off-beat 16ths land late and the bar keeps its length.
+    const double base = g_.sr * 60.0 / p_[kSeqTempo] / 4.0;
+    const double sw = p_[kSeqSwing];
+    samplesPerStep_ = sw > 0.0 ? base * (step_ % 2 == 0 ? 1.0 + sw : 1.0 - sw) : base;
     const Step& s = pattern_[step_];
     lastStep_ = step_;
     ++stepCount_;
-    if (!s.gate) {
+    stepMod_ = s.mod;
+    ratchetLeft_ = 0;
+    bool on = s.gate;
+    if (on && s.prob < 100) {  // a fixed-seed roll, so a pattern plays the same way from Play
+        seqRnd_ = seqRnd_ * 1664525u + 1013904223u;
+        on = int((seqRnd_ >> 8) % 100u) < s.prob;
+    }
+    if (!on) {
         v_[0].release(g_);
         prevSlide_ = false;
         lastAccent_ = false;
         gateOff_ = -1.0;
     } else {
         const float accent = s.accent ? p_[kAmpAccent] : 0.f;
-        const float glide = prevSlide_ ? float(samplesPerStep_ * .55 / g_.sr) : 0.f;
+        const float glide = prevSlide_ ? float(base * .55 / g_.sr) : 0.f;
         trigger0(hzForSemis(float(s.note)), accent, glide);
         lastAccent_ = s.accent;
-        gateOff_ = s.slide ? -1.0 : samplesPerStep_ * .62;
+        gateOff_ = s.slide ? -1.0 : base * .62;
         prevSlide_ = s.slide;
+        if (s.ratchet > 1) {  // the step split in equal hits, each with a short gate; no slide out of it
+            ratchetLen_ = samplesPerStep_ / s.ratchet;
+            ratchetLeft_ = s.ratchet - 1;
+            ratchetPos_ = ratchetLen_;
+            ratchetHz_ = hzForSemis(float(s.note));
+            ratchetAcc_ = accent;
+            gateOff_ = ratchetLen_ * .6;
+            prevSlide_ = false;
+        }
     }
     step_ = (step_ + 1) % kSteps;
+}
+
+/* ---------------- phase 6: the arpeggiator ---------------- */
+
+int Engine::arpMode() const { return choiceOf(p_[kArpMode]); }
+
+// Held keys -> the next note. up / down / updown use the keys sorted by pitch,
+// played keeps the order they were pressed in; octaves repeat the run higher.
+void Engine::arpStep() {
+    int keys[kMaxHeld];
+    const int n = arpN_;
+    for (int i = 0; i < n; ++i) keys[i] = arpHeld_[i];
+    const int mode = arpMode();
+    if (mode != 5)  // insertion sort: a few keys, and the standalone WASM has no libc++
+        for (int i = 1; i < n; ++i) { const int x = keys[i]; int j = i; for (; j > 0 && keys[j - 1] > x; --j) keys[j] = keys[j - 1]; keys[j] = x; }
+    const int oct = int(std::lround(p_[kArpOctaves]));
+    const int len = n * oct;
+    int k;
+    if (mode == 4) { seqRnd_ = seqRnd_ * 1664525u + 1013904223u; k = int((seqRnd_ >> 8) % uint32_t(len)); }
+    else if (mode == 3 && len > 1) {  // up then down, the ends not repeated
+        const int cyc = 2 * len - 2, j = arpIdx_ % cyc;
+        k = j < len ? j : cyc - j;
+    } else {
+        k = arpIdx_ % len;
+        if (mode == 2) k = len - 1 - k;
+    }
+    ++arpIdx_;
+    const int midi = keys[k % n] + 12 * (k / n);
+    Voice& v = v_[1];
+    v.start(hzForSemis(float(midi - 33)), peakFor(0.f), 0.f, p_[kFilterEnv], p_[kFilterDecay], g_);
+    v.midi = -2;  // the arp's voice, not a key's
+    lastVoice_ = 1;
+    arpGateOff_ = arpLen_ * p_[kArpGate];
 }
 
 void Engine::process(float* out, int n) {
@@ -459,8 +527,27 @@ void Engine::process(float* out, int n) {
     for (int i = 0; i < n; ++i) {
         if (playing_) {
             if (gateOff_ >= 0.0 && stepPos_ >= gateOff_) { v_[0].release(g_); gateOff_ = -1.0; }
+            if (ratchetLeft_ > 0 && stepPos_ >= ratchetPos_) {
+                trigger0(ratchetHz_, ratchetAcc_, 0.f);
+                gateOff_ = ratchetPos_ + ratchetLen_ * .6;
+                ratchetPos_ += ratchetLen_;
+                --ratchetLeft_;
+            }
             if (stepPos_ >= samplesPerStep_) { stepPos_ -= samplesPerStep_; startStep(); }
             stepPos_ += 1.0;
+        }
+        if (arpN_ > 0) {
+            if (arpMode() == 0) { arpN_ = 0; v_[1].release(g_); }  // switched off while keys are held
+            else {
+                if (arpGateOff_ >= 0.0 && arpPos_ >= arpGateOff_) { v_[1].release(g_); arpGateOff_ = -1.0; }
+                if (arpPos_ >= arpLen_) {
+                    static const double kDiv[3] = {2.0, 4.0, 8.0};  // 1/8, 1/16, 1/32
+                    arpLen_ = g_.sr * 60.0 / p_[kSeqTempo] / kDiv[choiceOf(p_[kArpRate])];
+                    arpPos_ = 0.0;
+                    arpStep();
+                }
+                arpPos_ += 1.0;
+            }
         }
         if (ctrl_-- <= 0) {
             smooth(false);

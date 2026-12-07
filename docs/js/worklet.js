@@ -32,7 +32,7 @@ class AcidEngineProcessor extends AudioWorkletProcessor {
     const x = this.x;
     switch (m.type){
       case "param": x.ae_set_param(m.i, m.v); break;
-      case "step": x.ae_set_step(m.i, m.n, m.g, m.a, m.s); break;
+      case "step": x.ae_set_step(m.i, m.n, m.g, m.a, m.s); x.ae_set_step_x?.(m.i, m.p ?? 100, m.r ?? 1, m.m ?? 0); break;
       case "note": m.on ? x.ae_note_on(m.m) : x.ae_note_off(m.m); this.active = true; break;
       case "play": x.ae_play(); this.active = true; break;
       case "stop": x.ae_stop(); break;

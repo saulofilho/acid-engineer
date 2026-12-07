@@ -111,4 +111,16 @@ x.ae_sound_build(0);
   for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
   compare("matrix", "out/matrix.wav", out);
 }
+// Phase 6: swing, probability, ratchets and the step value through the matrix.
+{
+  x.ae_init(SR);
+  squelch.forEach(([n,g,a,s], i) => { x.ae_set_step(i, n, g, a, s); x.ae_set_step_x(i, i % 3 ? 100 : 60, i % 8 === 6 ? 3 : 1, (i % 4)/3); });
+  set("seq.tempo", 126); set("seq.swing", .2); set("filter.cutoff", 420); set("filter.res", 16); set("filter.env", .6);
+  set("amp.drive", 0); set("amp.release", .005);
+  set("mx.1.src", 9); set("mx.1.dest", 1); set("mx.1.amount", -.5);
+  x.ae_process(64); x.ae_play();
+  const n = SR*2, out = new Float32Array(n);
+  for (let pos = 0; pos < n; pos += 128){ const k = Math.min(128, n-pos); x.ae_process(k); out.set(new Float32Array(x.memory.buffer, x.ae_buffer(), k), pos); }
+  compare("seq", "out/seq.wav", out);
+}
 process.exit(failed ? 1 : 0);

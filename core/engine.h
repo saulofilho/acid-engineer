@@ -35,6 +35,9 @@ struct Step {
     bool gate = false;
     bool accent = false;
     bool slide = false;
+    int prob = 100;       // phase 6: chance the gate plays, 0..100 %
+    int ratchet = 1;      // phase 6: hits in the step, 1..4
+    float mod = 0.f;      // phase 6: the step's value for the matrix source "step", 0..1
 };
 
 // Values every voice reads, smoothed at control rate.
@@ -111,6 +114,7 @@ public:
     void setParam(int index, float value);   // value in the parameter's own unit
     float param(int index) const { return p_[index]; }
     void setStep(int index, Step step);
+    Step step(int index) const { return pattern_[(index % kSteps + kSteps) % kSteps]; }
 
     // The loaded file, owned by the shell; nullptr for none. Audio thread only:
     // build the Sound elsewhere (buildSound), then hand it over. Returns the
@@ -173,6 +177,17 @@ private:   // phase 5a: advance both LFOs one control block, apply them to g_
     double samplesPerStep_ = 0.0, stepPos_ = 0.0, gateOff_ = -1.0;
     int step_ = 0, lastStep_ = -1;
     uint32_t stepCount_ = 0;
+
+    // phase 6: probability, ratchets, the step's mod value, the arpeggiator
+    uint32_t seqRnd_ = 12345u;
+    int ratchetLeft_ = 0;
+    double ratchetLen_ = 0.0, ratchetPos_ = 0.0;
+    float ratchetHz_ = 55.f, ratchetAcc_ = 0.f, stepMod_ = 0.f;
+    int arpHeld_[kMaxHeld] = {};
+    int arpN_ = 0, arpIdx_ = 0;
+    double arpPos_ = 0.0, arpLen_ = 1.0, arpGateOff_ = -1.0;
+    int arpMode() const;
+    void arpStep();
 
     // held keys in mono mode, last one sounds (legato glide)
     int held_[kMaxHeld] = {};

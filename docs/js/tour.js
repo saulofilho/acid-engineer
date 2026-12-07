@@ -197,7 +197,26 @@ export const CHAPTERS = [{
       text:"A macro is a knob that turns other knobs. Route Macro 1 to two places and one hand moves both: on a stage, or as a single automation lane in the DAW.",
       task:"Route Macro 1 to Res, then turn Macro 1 above 0.8.", done:a=>[1,2,3,4,5,6,7,8].some(i=>a.get(`mx.${i}.src`)==="macro1" && a.get(`mx.${i}.dest`)==="res") && a.get("macro.1")>.8 },
     { id:"mod-end", at:"#rack", title:"That is phase 5",
-      text:"Three LFOs, a mod envelope on every voice, four macros and eight routes, with rings that show every move. Set the Depths and Env amount to 0 and remove the routes (×) for the plain sound. Next phase: the sequencer." },
+      text:"Three LFOs, a mod envelope on every voice, four macros and eight routes, with rings that show every move. Set the Depths and Env amount to 0 and remove the routes (×) for the plain sound. Next chapter: the sequencer grows." },
+  ]}, {
+  id:"sequencer", title:"A living sequencer", steps: [
+    { id:"swing", at:P("seq.swing"), title:"Swing",
+      text:"Swing makes every second 16th a little late and the one before it a little long, so the bar keeps its length but the line starts to bounce.",
+      task:"Press Play and turn Swing above 0.2.", done:a=>a.get("seq.swing")>.2 },
+    { id:"chance", at:"#steps", title:"Chance",
+      text:"Press a step's note to select it; its Chance, Ratchet and Step mod appear under the grid. At 50 % the step plays about every other time, so a fixed pattern keeps changing. A dashed note has a chance below 100 %.",
+      task:"Give any step a Chance between 20 % and 80 %.", done:a=>a.pattern().some(s=>s.g && s.p>=20 && s.p<=80) },
+    { id:"ratchet", at:".stepx", title:"Ratchets",
+      text:"A ratchet plays the step's note two, three or four times inside the step: the drum-roll of acid lines.",
+      task:"Set any playing step's Ratchet to 3 or 4.", done:a=>a.pattern().some(s=>s.g && s.r>=3) },
+    { id:"stepmod", at:".stepx", title:"A value for every step",
+      text:"Step mod is a number per step, 0 to 1. On its own it does nothing; route the source Step to a knob and each step moves it to its own place, like a second row of notes for the filter.",
+      task:"Set two steps' Step mod above 0.5, then drag Step onto Cutoff.", done:a=>a.pattern().filter(s=>s.m>.5).length>=2 && [1,2,3,4,5,6,7,8].some(i=>a.get(`mx.${i}.src`)==="step" && a.get(`mx.${i}.dest`)==="cutoff") },
+    { id:"arp", at:P("arp.mode"), title:"The arpeggiator",
+      text:"With the arp on, a held chord is played one note at a time, in time with Tempo: up, down, up and down, at random, or in the order you pressed the keys. Octaves repeats the run higher.",
+      task:"Set Arp to up and hold two or more keys.", done:a=>a.get("arp.mode")==="up" && a.held()>=2 },
+    { id:"seq-end", at:"#transport", title:"That is phase 6",
+      text:"Swing, chance, ratchets, a mod value per step and an arpeggiator. Set Arp back to off to play chords again. Next phase: effects." },
   ]}];
 
 const ALL = CHAPTERS.flatMap(c => c.steps.map(s => ({...s, chapter:c})));

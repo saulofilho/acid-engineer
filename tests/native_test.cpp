@@ -585,6 +585,95 @@ int main() {
         }
     }
 
+    // 48-53. Phase 6: swing, probability, ratchets, the step mod value, the arpeggiator.
+    {
+        auto seq = [&](float tempo) { Engine o; o.init(sr);
+            o.setParam(ae::kSeqTempo, tempo); o.setParam(ae::kFilterCutoff, 3000.f); o.setParam(ae::kFilterEnv, 0.f);
+            o.setParam(ae::kFilterRes, 0.f); o.setParam(ae::kAmpDrive, 0.f); o.setParam(ae::kAmpRelease, .005f);
+            return o; };
+        auto allSteps = [&](Engine& o, ae::Step st) { for (int i = 0; i < 16; ++i) o.setStep(i, st); };
+        {   // Swing 0.3 at 120 bpm: step 1 starts 1.3 steps in, step 2 exactly 2 steps in.
+            Engine o = seq(120.f); allSteps(o, ae::Step{0, true, false, false});
+            o.setParam(ae::kSeqSwing, .3f);
+            render(o, 64); o.play();
+            const double base = sr * 60.0 / 120.0 / 4.0;
+            long at1 = -1, at2 = -1; uint32_t c0 = o.stepCount();
+            for (long i = 0; i < long(base * 2.5) && at2 < 0; ++i) { render(o, 1); const uint32_t c = o.stepCount() - c0;
+                if (c == 2 && at1 < 0) at1 = i; if (c == 3) at2 = i; }
+            CHECK(std::fabs(at1 - base * 1.3) < 2 && std::fabs(at2 - base * 2) < 2, "swing 0.3: step 1 at %.2f steps, step 2 at %.2f", at1 / base, at2 / base);
+        }
+        auto stepRms = [&](Engine& o, int steps, double base) { std::vector<double> r;
+            for (int k = 0; k < steps; ++k) { auto x = render(o, size_t(base)); r.push_back(rmsOf(x, 0, size_t(base * .5))); } return r; };
+        {   // Probability: 0 % is silent, 100 % plays every step, 50 % plays about half (a fixed seed).
+            const double base = sr * 60.0 / 120.0 / 4.0;
+            int heard[3] = {}; const int probs[3] = {0, 100, 50};
+            for (int t = 0; t < 3; ++t) {
+                Engine o = seq(120.f); ae::Step st{0, true, false, false}; st.prob = probs[t]; allSteps(o, st);
+                render(o, 64); o.play();
+                for (double r : stepRms(o, 64, base)) heard[t] += r > .01 ? 1 : 0;
+            }
+            CHECK(heard[0] == 0 && heard[1] == 64 && heard[2] > 20 && heard[2] < 44, "probability: 0%% plays %d of 64, 100%% %d, 50%% %d", heard[0], heard[1], heard[2]);
+        }
+        {   // Ratchet 4 at 60 bpm: four onsets in one step.
+            Engine o = seq(60.f); ae::Step st{0, true, false, false}; st.ratchet = 4; allSteps(o, st);
+            o.setParam(ae::kAmpAttack, .001f);
+            render(o, 64); o.play();
+            const size_t len = size_t(sr * .25);
+            auto x = render(o, len);
+            int onsets = 0; bool loud = false;
+            for (size_t a = 0; a + 96 < len; a += 96) { const double r = rmsOf(x, a, a + 96); if (!loud && r > .03) { ++onsets; loud = true; } else if (loud && r < .005) loud = false; }
+            CHECK(onsets == 4, "ratchet 4: %d onsets in one step", onsets);
+        }
+        {   // The step value as a matrix source: route step -> cutoff at 1, steps alternate 0 and 1 (x8 cutoff).
+            Engine o = seq(120.f); o.setParam(ae::kFilterCutoff, 300.f);
+            for (int i = 0; i < 16; ++i) { ae::Step st{0, true, false, false}; st.mod = float(i % 2); o.setStep(i, st); }
+            o.setParam(ae::kMx1Src, 9.f); o.setParam(ae::kMx1Dest, 0.f); o.setParam(ae::kMx1Amount, 1.f);
+            render(o, 9600); o.play();
+            const double base = sr * 60.0 / 120.0 / 4.0;
+            render(o, size_t(base * .5)); const float c0 = o.cutoffNow();
+            render(o, size_t(base)); const float c1 = o.cutoffNow();
+            CHECK(std::fabs(c1 / c0 - 8.f) < .1f, "step value -> cutoff: %.0f Hz on a 0 step, %.0f on a 1 step", c0, c1);
+        }
+        {   // Arp up, 2 octaves, 1/8 at 60 bpm over A2 C#3 E3: A2 C#3 E3 A3 C#4 E4, then again.
+            Engine o = seq(60.f); o.setParam(ae::kFilterCutoff, 150.f);
+            o.setParam(ae::kArpMode, 1.f); o.setParam(ae::kArpRate, 0.f); o.setParam(ae::kArpOctaves, 2.f); o.setParam(ae::kArpGate, .9f);
+            render(o, 9600);
+            o.noteOn(49); o.noteOn(45); o.noteOn(52);  // pressed out of order: up sorts them
+            const size_t len = size_t(sr * .5);
+            const int want[7] = {45, 49, 52, 57, 61, 64, 45};
+            bool ok = true; char got[128] = {}; int pos = 0;
+            for (int k = 0; k < 7; ++k) {
+                auto x = render(o, len);
+                int cr = 0; for (size_t i = size_t(len * .2) + 1; i < size_t(len * .8); ++i) if (x[i - 1] < 0.f && x[i] >= 0.f) ++cr;
+                const double hz = cr / (len * .6 / sr), expect = 110.0 * std::pow(2.0, (want[k] - 45) / 12.0);
+                if (std::fabs(hz / expect - 1.0) > .04) ok = false;
+                pos += std::snprintf(got + pos, sizeof(got) - size_t(pos), "%.0f ", hz);
+            }
+            o.noteOff(45); o.noteOff(49); o.noteOff(52);
+            auto tail = render(o, size_t(sr * .3));
+            CHECK(ok && rmsOf(tail, size_t(sr * .2), size_t(sr * .3)) < 1e-3, "arp up x2 octaves: %sHz, silent after the keys", got);
+        }
+        {   // updown and down orders, by the arp's sequence alone (no audio): count distinct runs via pitch is above; here just finite
+            bool ok = true;
+            for (int mode = 1; mode <= 5; ++mode) {
+                Engine o = seq(140.f); o.setParam(ae::kArpMode, float(mode)); o.setParam(ae::kArpRate, 2.f); o.setParam(ae::kArpOctaves, 3.f);
+                o.noteOn(45); o.noteOn(50); o.noteOn(57);
+                for (float v : render(o, size_t(sr))) if (!std::isfinite(v) || std::fabs(v) > 4.f) ok = false;
+                o.setParam(ae::kArpMode, 0.f); render(o, 4800);  // switching it off with keys held must not hang a note
+                for (float v : render(o, 4800)) if (std::fabs(v) > 1e-3) { ok = false; break; }
+            }
+            CHECK(ok, "arp: every mode x 3 octaves finite; switching it off releases its note");
+        }
+        {
+            Engine o = seq(126.f);
+            for (int i = 0; i < 16; ++i) { ae::Step st{kSquelch[i][0], kSquelch[i][1] != 0, kSquelch[i][2] != 0, kSquelch[i][3] != 0};
+                st.prob = i % 3 ? 100 : 60; st.ratchet = i % 8 == 6 ? 3 : 1; st.mod = (i % 4) / 3.f; o.setStep(i, st); }
+            o.setParam(ae::kSeqSwing, .2f); o.setParam(ae::kFilterCutoff, 420.f); o.setParam(ae::kFilterRes, 16.f); o.setParam(ae::kFilterEnv, .6f);
+            o.setParam(ae::kMx1Src, 9.f); o.setParam(ae::kMx1Dest, 1.f); o.setParam(ae::kMx1Amount, -.5f);
+            render(o, 64); o.play(); writeWav("out/seq.wav", render(o, size_t(sr * 2)), sr);
+        }
+    }
+
     writeWav("out/squelch.wav", out, sr);
     std::printf(failures ? "\n%d check(s) failed\n" : "\nall checks passed, wrote out/squelch.wav\n", failures);
     return failures ? 1 : 0;

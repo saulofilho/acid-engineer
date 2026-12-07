@@ -687,6 +687,39 @@ demo("macros", {
   },
 });
 
+/* ---------- phase 6: the sequencer (Engine::startStep) ---------- */
+demo("generative", {
+  tour: "chance",
+  controls: [{id:"sw", label:"Swing", min:0, max:.5, step:.01, value:.2, fmt:v=>(+v).toFixed(2)},
+             {id:"p", label:"Chance", min:0, max:100, step:5, value:60, fmt:v=>v+" %"},
+             {id:"r", label:"Ratchet", choices:["1","2","3","4"], value:"3"}],
+  params: s => ({"seq.swing":s.sw, "filter.cutoff":500, "filter.res":14, "filter.env":.5}),
+  listen: s => loopFor(squelch.pattern.map((st, i) => ({...st, p: i % 2 ? s.p : 100, r: i % 4 === 2 ? +s.r : 1})), 120, 2)(),
+  draw: s => {
+    // Two bars: odd steps get the chance (rolled here with the core's generator and seed), step 3, 7, 11, 15 ratchet.
+    const x0 = 10, x1 = 410, bar = (x1-x0)/2, stepW = bar/16;
+    let seed = 12345 >>> 0, out = "";
+    const roll = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) % 100; };
+    for (let b = 0; b < 2; b++){
+      let t = x0 + b*bar;
+      for (let i = 0; i < 16; i++){
+        const len = stepW * (i % 2 === 0 ? 1 + +s.sw : 1 - +s.sw), st = squelch.pattern[i];
+        let on = !!st.g;
+        if (on && i % 2) on = roll() < +s.p;
+        const y = 150 - (st.n||0)*3.6, r = i % 4 === 2 ? +s.r : 1;
+        if (on) for (let k = 0; k < r; k++) out += `<rect x="${f1(t + k*len/r)}" y="${f1(y)}" width="${f1(Math.max(2, len/r*.6))}" height="12" fill="${i%2 ? C.pink : C.violet}" stroke="${C.ink}" stroke-width="1.5"/>`;
+        else if (st.g) out += `<rect x="${f1(t)}" y="${f1(y)}" width="${f1(len*.6)}" height="12" fill="none" stroke="${C.ink}" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+        out += `<line x1="${f1(t)}" y1="172" x2="${f1(t)}" y2="${i%4?178:184}" stroke="${C.ink}" stroke-width="2"/>`;
+        t += len;
+      }
+    }
+    return svg(`<rect x="${x0}" y="14" width="${x1-x0}" height="176" fill="${C.paper}" stroke="${C.ink}" stroke-width="3"/>${out}
+      <line x1="${x0+bar}" y1="14" x2="${x0+bar}" y2="190" stroke="${C.ink}" stroke-width="3"/>
+      <text x="${x0}" y="208" class="ax">TWO BARS · PINK: CHANCE · DASHED: ROLLED OUT</text>`,
+      H, `Two bars of Squelch with swing ${(+s.sw).toFixed(2)}, chance ${s.p} % on odd steps, ratchet ${s.r}`);
+  },
+});
+
 /* ---------- frame loop: playing step + patchwork ---------- */
 let last = performance.now(), beats = 0;
 function frame(t){

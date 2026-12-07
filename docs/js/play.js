@@ -18,7 +18,7 @@ const engine = inPlugin ? new PluginEngine(table)
   : !wantStandIn && WasmEngine.supported() ? new WasmEngine(table) : new StandInEngine(table);
 if (inPlugin) document.documentElement.classList.add("in-plugin");
 // Parameters up to this PLAN phase are played by the engine; later ones stay greyed out.
-const LIVE = engine instanceof StandInEngine ? 0 : 5;
+const LIVE = engine instanceof StandInEngine ? 0 : 6;
 document.getElementById("engineName").textContent = engine.name;
 const state = {v: Object.fromEntries(table.map(p=>[p.id,p.default])), pattern: emptyPattern(), name: "Untitled"};
 
@@ -62,6 +62,7 @@ function ringD(n0, n1){
 // Destination -> the knob it moves, and the core's offset at full depth (see Engine::stepLfos).
 const MOD_KNOB = {cutoff:["filter.cutoff", (v,m)=>v*2**(3*m)], res:["filter.res", (v,m)=>v+12*m], cutoff2:["filter2.cutoff", (v,m)=>v*2**(3*m)],
   morph:["oscb.morph", (v,m)=>v+.5*m], pitch:["osc.tune", (v,m)=>v+12*m], amp:["amp.volume", (v,m)=>v*m]};
+let curStep = 0;  // the sequencer's step now, for the matrix source "step"
 function drawRings(){
   // Mirrors Engine::stepLfos and Voice::updateFilter: offsets per destination, and a gain for amp.
   const v = state.v, sum = {}, add = (d, m) => { sum[d] = (sum[d] ?? 0) + m; };
@@ -77,7 +78,8 @@ function drawRings(){
     const src = v[`mx.${i}.src`], a = +v[`mx.${i}.amount`], dest = v[`mx.${i}.dest`];
     if (!src || src==="off" || !a) continue;
     if (src==="env"){ envTo[dest] = (envTo[dest] ?? 0) + a; continue; }
-    const mac = src.startsWith("macro"), u = mac ? +v["macro."+src.slice(5)] : .5+.5*lfo(+src.slice(3)), x = mac ? u : 2*u-1;
+    const uni = src.startsWith("macro") || src==="step";
+    const u = src==="step" ? +(state.pattern[curStep]?.m ?? 0) : uni ? +v["macro."+src.slice(5)] : .5+.5*lfo(+src.slice(3)), x = uni ? u : 2*u-1;
     if (dest==="amp") amp(u, a); else add(dest, a*x);
   }
   for (const [dest, a] of Object.entries(envTo)){
@@ -224,7 +226,7 @@ showSound();
 // Eight routes (mx.N.src / dest / amount). Drag a source chip onto a knob it can
 // move, or press the chip and then the knob (keyboard and touch). Sources: three
 // LFOs, the mod envelope and the four macros; the core does the sums (Engine::stepLfos).
-const SRC_NAME = {lfo1:"LFO 1", lfo2:"LFO 2", lfo3:"LFO 3", env:"Env", macro1:"Macro 1", macro2:"Macro 2", macro3:"Macro 3", macro4:"Macro 4"};
+const SRC_NAME = {lfo1:"LFO 1", lfo2:"LFO 2", lfo3:"LFO 3", env:"Env", macro1:"Macro 1", macro2:"Macro 2", macro3:"Macro 3", macro4:"Macro 4", step:"Step"};
 const DEST_KNOB = {cutoff:"filter.cutoff", res:"filter.res", cutoff2:"filter2.cutoff", morph:"oscb.morph", pitch:"osc.tune", amp:"amp.volume"};
 const KNOB_DEST = Object.fromEntries(Object.entries(DEST_KNOB).map(([d,k])=>[k,d]));
 const DEST_NAME = {cutoff:"Cutoff", res:"Res", cutoff2:"Filter 2 cutoff", morph:"Osc B morph", pitch:"Tune (pitch)", amp:"Volume (amp)"};
@@ -288,7 +290,7 @@ document.addEventListener("keydown", e => { if (e.key==="Escape" && armed) arm(a
 moduleHead($("#seqHead"), "check", ["ink","paper"], 60);
 moduleHead($("#keysHead"), "sine", ["yellow","red"], 61);
 const transport = $("#transport");
-table.filter(p=>p.module==="seq").forEach(p => transport.insertBefore(knob(p, ki++), $(".presets")));
+table.filter(p=>p.module==="seq").forEach(p => transport.insertBefore(p.type==="choice" ? choice(p) : knob(p, ki++), $(".presets")));
 
 /* ---------- state ---------- */
 let saveT = 0;
@@ -315,7 +317,7 @@ function engineUI(dep, v){
     if (p.labels && p.labels[v]){ el.querySelector(".kl").textContent = p.labels[v]; el.setAttribute("aria-label", p.labels[v]); }
   }
 }
-function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0})); }
+function emptyPattern(){ return Array.from({length:16}, ()=>({n:0,g:0,a:0,s:0,p:100,r:1,m:0})); }
 function snapshot(){
   const o = {format:"acid-engineer-preset", version:1, name:state.name, params:{...state.v}, pattern:state.pattern.map(s=>({...s}))};
   if (sound.b64) o.sound = {name:sound.name, rate:44100, data:sound.b64};  // 16-bit mono PCM, base64
@@ -325,7 +327,9 @@ function sanitizePattern(arr){
   const out = emptyPattern();
   if (Array.isArray(arr)) arr.slice(0,16).forEach((s,i) => {
     if (!s || typeof s!=="object") return;
-    const n = Math.round(Number(s.n)); out[i] = {n: Number.isFinite(n) ? Math.min(24, Math.max(0,n)) : 0, g:s.g?1:0, a:s.a?1:0, s:s.s?1:0};
+    const n = Math.round(Number(s.n)); const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    out[i] = {n: Number.isFinite(n) ? Math.min(24, Math.max(0,n)) : 0, g:s.g?1:0, a:s.a?1:0, s:s.s?1:0,
+      p: Math.round(num(s.p, 0, 100, 100)), r: Math.round(num(s.r, 1, 4, 1)), m: num(s.m, 0, 1, 0)};  // phase 6: chance, ratchet, mod
   });
   return out;
 }
@@ -372,21 +376,48 @@ const stepEls = [];
     s.note.addEventListener("contextmenu", e => { e.preventDefault(); bump(-1); });
     s.note.addEventListener("wheel", e => { e.preventDefault(); bump(e.deltaY<0?1:-1); }, {passive:false});
     s.note.addEventListener("keydown", e => { if (e.key==="ArrowUp"){ e.preventDefault(); bump(1); } else if (e.key==="ArrowDown"){ e.preventDefault(); bump(-1); } });
+    for (const k of ["note","g","a","s"]) s[k].addEventListener("focus", () => pickStep(i));
+    s.note.addEventListener("click", () => pickStep(i));
   });
 })();
+/* Phase 6: the selected step's chance, ratchet and mod value. */
+let selStep = 0;
+const stepX = document.createElement("div");
+stepX.className = "stepx"; stepX.setAttribute("role","group"); stepX.setAttribute("aria-label","Selected step");
+stepX.innerHTML = `<b class="sxn mono"></b>
+  <label>Chance <input type="range" class="sxp" min="0" max="100" step="5"><output class="mono"></output></label>
+  <span class="seg"><span class="kl">Ratchet</span><div>${[1,2,3,4].map(r=>`<button type="button" data-r="${r}">${r}</button>`).join("")}</div></span>
+  <label>Step mod <input type="range" class="sxm" min="0" max="1" step=".05"><output class="mono"></output></label>`;
+$("#steps").after(stepX);
+function pickStep(i){ selStep = i; drawStepX(); }
+function drawStepX(){
+  const st = state.pattern[selStep];
+  stepX.querySelector(".sxn").textContent = `Step ${selStep+1} · ${st.g ? noteName(st.n) : "off"}`;
+  stepX.querySelector(".sxp").value = st.p; stepX.querySelector(".sxp + output").textContent = st.p+" %";
+  stepX.querySelector(".sxm").value = st.m; stepX.querySelector(".sxm + output").textContent = (+st.m).toFixed(2);
+  stepX.querySelectorAll("[data-r]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.r===st.r)));
+  stepEls.forEach((s,j) => s.note.classList.toggle("sel", j===selStep));
+}
+stepX.querySelector(".sxp").addEventListener("input", e => { state.pattern[selStep].p = +e.target.value; commitPattern(); });
+stepX.querySelector(".sxm").addEventListener("input", e => { state.pattern[selStep].m = +e.target.value; commitPattern(); });
+stepX.querySelectorAll("[data-r]").forEach(b => b.addEventListener("click", () => { state.pattern[selStep].r = +b.dataset.r; commitPattern(); }));
 function drawSteps(){
   state.pattern.forEach((st,i) => {
     const s = stepEls[i];
-    s.note.textContent = st.g ? noteName(st.n) : "·";
-    s.note.setAttribute("aria-label", `Step ${i+1} note ${noteName(st.n)}${st.g?"":", off"}`);
+    s.note.textContent = st.g ? noteName(st.n) + (st.r > 1 ? "×"+st.r : "") : "·";
+    s.note.classList.toggle("maybe", st.g && st.p < 100);
+    s.note.style.setProperty("--m", st.m ?? 0);
+    s.note.setAttribute("aria-label", `Step ${i+1} note ${noteName(st.n)}${st.g?"":", off"}${st.p<100?`, chance ${st.p} %`:""}${st.r>1?`, ratchet ${st.r}`:""}`);
     for (const k of ["g","a","s"]) s[k].setAttribute("aria-pressed", String(!!st[k]));
   });
+  drawStepX();
 }
 function commitPattern(){ engine.setPattern(state.pattern); drawSteps(); persist(); }
 function mutate(){
   const sc=[0,0,0,3,5,7,10,12,12,15];
-  state.pattern = state.pattern.map(()=>Math.random()<.18 ? {n:0,g:0,a:0,s:0}
-    : {n:sc[Math.floor(Math.random()*sc.length)], g:1, a:Math.random()<.28?1:0, s:Math.random()<.22?1:0});
+  state.pattern = state.pattern.map(()=>Math.random()<.18 ? {n:0,g:0,a:0,s:0,p:100,r:1,m:0}
+    : {n:sc[Math.floor(Math.random()*sc.length)], g:1, a:Math.random()<.28?1:0, s:Math.random()<.22?1:0,
+       p:Math.random()<.15?60:100, r:Math.random()<.08?2:1, m:Math.round(Math.random()*4)/4});
   commitPattern(); flip(stripTiles, 6);
 }
 
@@ -486,6 +517,7 @@ function frame(t){
   beats += engine.playing ? dt*state.v["seq.tempo"]/60 : (reduceMotion ? 0 : dt*.18);
   for (const q of engine.poll()){
     stepEls.forEach((s,j)=>s.led.classList.toggle("now", j===q.i));
+    curStep = q.i;
     if (q.acc){ faceHit(liveFaces); flip(stripTiles,4); }
     else if (q.i%4===0) flip(stripTiles,1);
   }

@@ -235,3 +235,12 @@ a{color:var(--link)}
 .knob.mxdest::after{content:"";position:absolute;top:2px;right:10px;width:9px;height:9px;border-radius:50%;background:#F71B9C;border:2px solid #0C0F0A}
 body.mxarmed .knob.mxdest{outline:3px dashed #F71B9C;outline-offset:2px;cursor:copy}
 .knob.mxdest.over{outline-style:solid}
+
+/* phase 6: step chance, ratchet, mod */
+.stepx{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:10px 0 4px;font:700 calc(12px*var(--mz)) var(--mono);text-transform:uppercase}
+.stepx label{display:flex;align-items:center;gap:8px}
+.stepx input[type=range]{width:120px;accent-color:#F71B9C}
+.stepx .seg{flex-direction:row;gap:8px}
+.steps .note.maybe{border-style:dashed}
+.steps .note.sel{outline:3px solid #F71B9C;outline-offset:1px}
+.steps .note{box-shadow:inset 0 calc(-6px * var(--m, 0)) 0 #F71B9C}

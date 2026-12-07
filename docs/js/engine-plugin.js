@@ -53,7 +53,7 @@ export class PluginEngine {
     this._send({type:"param", id, v: p.type==="choice" ? p.choices.indexOf(value) : value});
   }
   getParam(id){ return this.v[id]; }
-  setPattern(steps){ steps.forEach((s,i) => this._send({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+  setPattern(steps){ steps.forEach((s,i) => this._send({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s, p:s.p ?? 100, r:s.r ?? 1, m:s.m ?? 0})); }
   /** data: Float32Array (unused here), b64: the same sound as sound.js stores it; null clears. */
   loadSound(_data, b64, name){
     if ((b64 || "") === this.soundB64){ if (this.soundInfo) queueMicrotask(()=>this.onSoundInfo?.(this.soundInfo)); return; }

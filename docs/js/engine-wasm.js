@@ -42,7 +42,7 @@ export class WasmEngine {
     const p = this.table[this.index.get(id)], v = this.v[id];
     this._post({type:"param", i:this.index.get(id), v: p.type==="choice" ? p.choices.indexOf(v) : v});
   }
-  _sendPattern(){ this.pattern.forEach((s,i) => this._post({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s})); }
+  _sendPattern(){ this.pattern.forEach((s,i) => this._post({type:"step", i, n:s.n, g:s.g, a:s.a, s:s.s, p:s.p ?? 100, r:s.r ?? 1, m:s.m ?? 0})); }
 
   /** A loaded file (Float32Array, mono, 44.1 kHz) or null. The analysis arrives in onSoundInfo(info). */
   loadSound(data){ this.sound = data; this.soundId++; if (this.node) this._sendSound(); }

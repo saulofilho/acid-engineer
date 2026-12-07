@@ -279,6 +279,18 @@
       <div class="card demo" data-demo="macros"></div>
     </div>
   </section>
+
+  <section class="hsec" id="generative" aria-labelledby="h-generative">
+    <div class="sechead"><span class="no">21</span><h2 id="h-generative">Swing, chance and ratchets</h2></div>
+    <div class="hgrid">
+      <div class="htext">
+        <p><b>Swing</b> moves every second 16th later. The step before it gets longer by the same amount, so the bar stays the same length.</p>
+        <p><b>Chance</b> rolls a die for a step each time it comes round. The rolls start from the same seed when you press Play, so a pattern with chance is still repeatable, but it does not repeat every bar. A <b>ratchet</b> splits a step into equal hits.</p>
+        <p class="mono small">In the core: step length × (1 ± swing) for even and odd steps; a linear congruential generator for chance; ratchet hits at step / n with a 60 % gate.</p>
+      </div>
+      <div class="card demo" data-demo="generative"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="wrap mono">

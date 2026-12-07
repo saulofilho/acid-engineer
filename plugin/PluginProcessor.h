@@ -43,7 +43,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
 private:
-    struct Command { int type, a, b, c, d, e; };
+    struct Command { int type, a, b, c, d, e, f = 100, g = 1, h = 0; };  // kStep: f chance %, g ratchet, h mod x 1000
     enum : int { kStep, kNoteOn, kNoteOff, kPlay, kStop };
     void push(Command c);
     void pushPattern();

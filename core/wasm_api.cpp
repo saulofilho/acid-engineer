@@ -15,6 +15,14 @@ void ae_set_param(int index, float value) { g_engine.setParam(index, value); }
 void ae_set_step(int index, int note, int gate, int accent, int slide) {
     g_engine.setStep(index, ae::Step{note, gate != 0, accent != 0, slide != 0});
 }
+// Phase 6: the rest of a step (after ae_set_step): probability %, ratchet hits, mod value 0..1.
+void ae_set_step_x(int index, int prob, int ratchet, float mod) {
+    ae::Step s = g_engine.step(index);
+    s.prob = prob < 0 ? 0 : (prob > 100 ? 100 : prob);
+    s.ratchet = ratchet < 1 ? 1 : (ratchet > 4 ? 4 : ratchet);
+    s.mod = mod < 0.f ? 0.f : (mod > 1.f ? 1.f : mod);
+    g_engine.setStep(index, s);
+}
 void ae_note_on(int midi) { g_engine.noteOn(midi); }
 void ae_note_off(int midi) { g_engine.noteOff(midi); }
 void ae_play() { g_engine.play(); }
