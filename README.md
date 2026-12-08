@@ -49,7 +49,7 @@ and a How it works page. What is left is listed under "Not yet" in each phase of
 - [`docs/js/worklet.js`](docs/js/worklet.js) and [`docs/js/engine-wasm.js`](docs/js/engine-wasm.js):
   the AudioWorklet and the engine-interface wrapper for the core.
 
-- [`docs/index.html`](docs/index.html): the landing page (key art, what it is, roadmap).
+- [`docs/index.html`](docs/index.html): the landing page (key art, what it is).
 - [`docs/play/`](docs/play/index.html): the synth. Six modules (Osc A, Filter with the face screen,
   Amp with a scope, and Osc B, Mod, FX marked with the phase that makes them real), a 16-step
   sequencer, an on-screen and computer keyboard, and JSON presets (load, save, drag and drop,
