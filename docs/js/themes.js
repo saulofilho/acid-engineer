@@ -4,7 +4,8 @@
 // loads the style's fonts, and leaves the chosen style in window.AE_THEME for art.js.
 // Switching saves the choice and reloads: every drawing is rebuilt in the new colours.
 (function(){
-  const GF = "https://fonts.googleapis.com/css2?";
+  // g: the Google Fonts request each sheet in ../fonts/ was made from. The files are kept here, so every style works offline.
+  const HERE = document.currentScript.src;
   const FONTS = {
     archivo: {g:"family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400;700", display:"Archivo,system-ui,sans-serif", mono:'"Space Mono",monospace'},
     c64:     {g:"family=Press+Start+2P&family=VT323", display:'"Press Start 2P",monospace', mono:"VT323,monospace", dz:.62, mz:1.45, body:"VT323,monospace", bz:1.3},
@@ -78,7 +79,7 @@
     set("--s"+n, T.sh==="offset" ? `${n}px ${n}px 0 var(--shade)` : T.sh==="glow" ? `0 0 ${n+4}px color-mix(in srgb, var(--shade) 70%, transparent)` : T.sh==="bevel" ? bevel : "none");
   }
   if (F.g && !document.getElementById("aeFonts")){
-    const l = document.createElement("link"); l.id="aeFonts"; l.rel="stylesheet"; l.href = GF + F.g + "&display=swap";
+    const l = document.createElement("link"); l.id="aeFonts"; l.rel="stylesheet"; l.href = new URL(`../fonts/${T.font}.css`, HERE);
     document.head.appendChild(l);
   }
   window.AE_THEMES = THEMES;

@@ -115,6 +115,10 @@ cp -R "build-plugin/AcidEngineer_artefacts/Release/AU/ACID ENGINEER.component" ~
 ```
  Both pass [pluginval](https://github.com/Tracktion/pluginval) 1.0.4 at strictness 10 (last run for phase 2; phases 3–4 not re-run yet), and the AU passes `auval -v aumu Acen Aceg`. Debug builds read the UI from `docs/` on disk, so page edits show up on reopen.
 
+## Install it
+
+ACID ENGINEER is an app: install it from the browser menu ("Install", or "Add to Home Screen" on a phone) and it opens in its own window, also without internet. `sw.js` lists the files it keeps; it is generated, and needs a rebuild when a file is added, renamed or removed.
+
 ## The paper
 
 The paper's figures and numbers come from the core itself. With [paper-kit](https://github.com/saulofilho/paper-kit)

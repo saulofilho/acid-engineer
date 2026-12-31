@@ -1,0 +1,18 @@
+{
+  "id": "/acid-engineer/",
+  "name": "ACID ENGINEER",
+  "short_name": "ACID ENGINEER",
+  "description": "Play ACID ENGINEER in the browser: an acid study synth whose filter has a face.",
+  "lang": "en",
+  "start_url": "./play/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1C1236",
+  "theme_color": "#1C1236",
+  "categories": ["music"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
